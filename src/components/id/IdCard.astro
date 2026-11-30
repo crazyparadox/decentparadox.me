@@ -1,0 +1,390 @@
+---
+// The about section's ID card: a holographic identity card that flips over to a pass full of entry stamps.
+// Front: portrait, the holder's details, signature, ghost portrait, a hologram seal and a machine readable
+// zone, over guilloche, microtext and line-stacked blocks. Back: the stamps, one for each place on this site
+// (where he grew up, the CTF team, work, the projects), on a ruled grid.
+// The foil and the glare follow the pointer and the card tilts towards it; with nothing over it, it sways a
+// little on its own. Fixed in place for reduced motion. Art: ./card-art.ts. All drawn in one 856 x 540 space.
+import { H, W, extrudedMark, isoBlock, markPaths, mrz, rosette, stamp, waves, type Stamp } from './card-art'
+
+const holder = { surname: 'REDDY', given: 'SASANK', doc: 'DPRDX0001', nation: 'IND' }
+
+// issued the day the site was built, good for ten years, like a real one
+const built = new Date()
+const two = (n: number) => String(n).padStart(2, '0')
+const issued = `${two(built.getDate())}.${two(built.getMonth() + 1)}.${built.getFullYear()}`
+const expires = `${two(built.getDate())}.${two(built.getMonth() + 1)}.${built.getFullYear() + 10}`
+const expiryMrz = `${String(built.getFullYear() + 10).slice(2)}${two(built.getMonth() + 1)}${two(built.getDate())}`
+const zone = mrz({ ...holder, expiry: expiryMrz })
+
+/* ---- front ---- */
+const frontRosette = [0, 0.11, 0.22].map((t, i) => rosette(600, 214, 118, 9, 26 + i * 6, t))
+const frontWaves = waves(0, W, 404, 16, 2.6, 9, 54)
+const frontBlocks = [
+  isoBlock(470, 30, 34, 14), isoBlock(540, -4, 34, 18), isoBlock(612, 26, 26, 10),
+  isoBlock(806, 150, 28, 16), isoBlock(836, 186, 24, 10),
+  isoBlock(52, 452, 30, 10), isoBlock(300, 470, 26, 14), isoBlock(470, 520, 30, 10), isoBlock(840, 520, 30, 12),
+]
+const bigMark = extrudedMark(548, 262, 0.29, -10, 22, 2)
+const chevron = Array.from({ length: 10 }, (_, i) => `M${296 + i * 5} 26L${528 + i * 5} 212L${296 + i * 5} 430`).join('')
+
+/* ---- back ---- */
+const backRosette = [0, 0.13].map((t, i) => rosette(220, 270, 150, 10, 30 + i * 8, t))
+const backBlocks = [isoBlock(70, 520, 30, 10), isoBlock(330, 470, 26, 12), isoBlock(360, 40, 28, 10), isoBlock(780, 520, 30, 8), isoBlock(600, 510, 26, 9)]
+const backWaves = waves(0, W, 470, 12, 3, 7, 70)
+const grid = { x: 418, y: 38, cell: 100, cols: 4, rows: 4 }
+const at = (c: number, r: number, dx = 0, dy = 0) => ({ x: grid.x + grid.cell * c + 50 + dx, y: grid.y + grid.cell * r + 50 + dy })
+
+// one stamp for each place on the site: where he grew up, the CTF team, work, and each project as shipped
+const stamps: Stamp[] = [
+  { shape: 'circle', top: 'SRIHARIKOTA', bottom: 'ORIGIN · IND', mid: 'ROCKETS', glyph: 'rocket', ink: '#c4364f', r: -9, ...at(0, 0, 2, 2) },
+  { shape: 'hex', top: 'BI0S', bottom: 'CTF · WEEKENDS', glyph: 'flag', ink: '#1f5a66', r: 7, size: 0.96, ...at(1, 0, 0, 4) },
+  { shape: 'rect', top: 'FLAM', mid: 'ADMITTED', bottom: 'DESIGN ENGINEER', ink: '#2d46c9', r: -5, size: 0.84, ...at(2, 0, 2, 0) },
+  { shape: 'circle', top: 'NEUMANN', bottom: 'DESKTOP · WEB', mid: 'LIVE', glyph: 'prompt', ink: '#5a3db8', r: 13, size: 0.94, ...at(3, 0, -2, 4) },
+  { shape: 'oval', top: 'TETHRA', bottom: 'BETA · DESKTOP', glyph: 'chat', ink: '#b1347c', r: -11, size: 0.82, ...at(0, 1, 4, 6) },
+  { shape: 'circle', top: 'PANOPTICON', bottom: 'LIVE · MACOS', glyph: 'eye', ink: '#1c3f74', r: 5, size: 0.96, ...at(1, 1, 2, 4) },
+  { shape: 'shield', top: 'MEETUPS', mid: 'BI0S', bottom: 'SHIPPED', glyph: 'people', ink: '#a3322f', r: -6, size: 0.9, ...at(2, 1, 0, 6) },
+  { shape: 'diamond', top: 'CUE', bottom: 'IN DEV · IOS', glyph: 'spark', ink: '#1f7b62', r: 9, size: 0.84, ...at(3, 1, -2, 6) },
+  { shape: 'ticket', top: 'HOME', mid: 'ENTRY', bottom: 'DECENTPARADOX.ME', ink: '#1f3bff', r: -4, size: 0.8, ...at(0, 2, 6, 4) },
+]
+const stampArt = stamps.map(stamp).join('')
+
+// microtext: one line of tiny type running all the way round, just inside the edge
+const micro = 'SASANK REDDY ✦ DECENTPARADOX.ME ✦ DESIGN ENGINEER ✦ '.repeat(14)
+const edge = (i: number, r: number) => `M${i + r} ${i}H${W - i - r}A${r} ${r} 0 0 1 ${W - i} ${i + r}V${H - i - r}A${r} ${r} 0 0 1 ${W - i - r} ${H - i}H${i + r}A${r} ${r} 0 0 1 ${i} ${H - i - r}V${i + r}A${r} ${r} 0 0 1 ${i + r} ${i}Z`
+
+// the hologram seal and the back's frosted mark get the foil through a mask of their own shape
+const svgUrl = (s: string) => `url("data:image/svg+xml;utf8,${encodeURIComponent(s)}")`
+const sealSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100"><g fill="none" stroke="#000"><circle r="47" stroke-width="3"/><circle r="41" stroke-width="0.8"/>${Array.from({ length: 36 }, (_, i) => `<path d="M0 -41V-47" stroke-width="1.2" transform="rotate(${i * 10})"/>`).join('')}<path d="${rosette(0, 0, 22, 3, 8, 0, 500)}" stroke-width="0.6"/></g><g transform="translate(-24 -19) scale(0.045)" fill="#000">${markPaths}</g></svg>`
+const markMaskSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1073 835"><g fill="#000">${markPaths}</g></svg>`
+---
+
+<div class="idc" data-idc>
+  <div class="idc__stage">
+    <div class="idc__tilt">
+      <div class="idc__card">
+        {/* ---------------- front ---------------- */}
+        <article class="idc__face idc__face--front" aria-label={`Identity card. Name: Sasank Reddy. Role: design engineer. Affiliation: Flam. Origin: near Sriharikota, India. Card number ${holder.doc}.`}>
+          <svg class="idc__art" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+            <defs>
+              <pattern id="idc-hatch-mint" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><path d="M0 0V4" stroke="#53e0b4" stroke-width="1.3" /></pattern>
+              <pattern id="idc-hatch-peri" width="3.4" height="3.4" patternUnits="userSpaceOnUse" patternTransform="rotate(-30)"><path d="M0 0V3.4" stroke="#7d8ef2" stroke-width="1.1" /></pattern>
+              <radialGradient id="idc-halo" cx="0.5" cy="0.45" r="0.5"><stop offset="0" stop-color="#fbf3c4" stop-opacity="0.85" /><stop offset="1" stop-color="#fbf3c4" stop-opacity="0" /></radialGradient>
+              <filter id="idc-pen" x="0" y="0" width="1" height="1"><feFlood flood-color="#1b2f86" /><feComposite in2="SourceAlpha" operator="in" /></filter>
+              <filter id="idc-ghost"><feColorMatrix type="matrix" values="0 0 0 0 0.16  0 0 0 0 0.42  0 0 0 0 0.52  0 0 0 0.5 0" /></filter>
+              <path id="idc-edge-f" d={edge(11, 24)} />
+            </defs>
+
+            {/* security printing, back to front */}
+            <ellipse cx="190" cy="230" rx="150" ry="170" fill="url(#idc-halo)" />
+            <g fill="none" stroke="#2b8c93" stroke-width="0.55" opacity="0.2">{frontRosette.map((d) => <path d={d} />)}</g>
+            <g fill="none" stroke="#e98fbd" stroke-width="0.7" opacity="0.38" set:html={frontWaves} />
+            <path d={chevron} fill="none" stroke="#ef9cc6" stroke-width="0.9" opacity="0.6" />
+            <g transform={bigMark.transform}>
+              <g fill="none" stroke="#7b8cf0" stroke-width="1" vector-effect="non-scaling-stroke" class="idc__shift" set:html={bigMark.back} />
+              <g fill="url(#idc-hatch-peri)" stroke="#6f80ec" stroke-width="1.4" vector-effect="non-scaling-stroke" opacity="0.9" set:html={bigMark.face} />
+            </g>
+            <g class="idc__shift idc__shift--b">
+              {frontBlocks.map((b) => (<><path d={b.lines} fill="none" stroke="#37d3a4" stroke-width="0.9" opacity="0.85" /><path d={b.top} fill="url(#idc-hatch-mint)" stroke="#2fc697" stroke-width="1" /></>))}
+            </g>
+
+            {/* the security strip down the left edge */}
+            <g stroke="#ea8fb6" stroke-width="0.9" opacity="0.9">
+              <rect x="40" y="56" width="14" height="356" fill="none" />
+              {[44, 47, 50].map((x) => <path d={`M${x} 60V408`} />)}
+            </g>
+            <text class="idc-t idc-t--micro" transform="translate(37 408) rotate(-90)" font-size="5" fill="#d06a9a" opacity="0.9">VOID IF ALTERED ✦ VOID IF ALTERED ✦ VOID IF ALTERED ✦ VOID IF ALTERED ✦ VOID IF</text>
+
+            {/* microtext round the edge */}
+            <text class="idc-t idc-t--micro" font-size="4.6" fill="#2f6f86" opacity="0.55"><textPath href="#idc-edge-f">{micro}</textPath></text>
+
+            {/* portrait, its halo, and the ghost copy */}
+            <image href="/static/images/id/portrait.webp" x="72" y="44" width="232" height="370" preserveAspectRatio="xMidYMid meet" />
+            <image href="/static/images/id/portrait.webp" x="660" y="110" width="66" height="105" filter="url(#idc-ghost)" opacity="0.8" />
+            <rect x="660" y="110" width="66" height="105" fill="url(#idc-hatch-peri)" opacity="0.22" />
+            <text class="idc-t idc-t--mono" x="693" y="226" font-size="6" fill="#3a6f8b" letter-spacing="1" text-anchor="middle">{holder.doc}</text>
+
+            {/* header */}
+            <text class="idc-t idc-t--pixel" x="338" y="80" font-size="31" fill="#4b63c8">IDENTITY CARD</text>
+            <text class="idc-t idc-t--mono" x="339" y="96" font-size="8.4" fill="#3f7a92" letter-spacing="2.2">DECENTPARADOX.ME · CARTE D'IDENTITÉ · ID</text>
+            <text class="idc-t idc-t--mono" x="812" y="72" font-size="13" fill="#56809a" text-anchor="end" letter-spacing="1">No. {holder.doc}</text>
+
+            {/* the holder's details */}
+            <g class="idc-t idc-t--mono">
+              <text x="340" y="128" font-size="11.5" fill="#3a6f8b" letter-spacing="1.2">NAME / NOM</text>
+              <text x="338" y="156" font-size="26" fill="#0f2229" letter-spacing="1.6">SASANK REDDY</text>
+              <text x="340" y="192" font-size="11.5" fill="#3a6f8b" letter-spacing="1.2">ROLE</text>
+              <text x="338" y="220" font-size="26" fill="#0f2229" letter-spacing="1.6">DESIGN ENGINEER</text>
+              <text x="340" y="256" font-size="11.5" fill="#3a6f8b" letter-spacing="1.2">AFFILIATION</text>
+              <text x="338" y="284" font-size="26" fill="#0f2229" letter-spacing="1.6">FLAM</text>
+              <text x="340" y="320" font-size="11.5" fill="#3a6f8b" letter-spacing="1.2">ORIGIN</text>
+              <text x="338" y="348" font-size="26" fill="#0f2229" letter-spacing="1.6">NR. SRIHARIKOTA</text>
+
+              <text x="640" y="256" font-size="9.5" fill="#3a6f8b" letter-spacing="1.1">ISSUED</text>
+              <text x="640" y="274" font-size="15" fill="#0f2229" letter-spacing="0.8">{issued}</text>
+              <text x="640" y="300" font-size="9.5" fill="#3a6f8b" letter-spacing="1.1">EXPIRES</text>
+              <text x="640" y="318" font-size="15" fill="#0f2229" letter-spacing="0.8">{expires}</text>
+            </g>
+
+            {/* signature, on its line */}
+            <image href="/static/images/id/signature.svg" x="82" y="382" width="172" height="40" filter="url(#idc-pen)" preserveAspectRatio="xMinYMid meet" />
+            <path d="M80 420H262" stroke="#3a6f8b" stroke-width="0.8" stroke-dasharray="1.4 1.6" />
+            <text class="idc-t idc-t--mono" x="80" y="430" font-size="6.6" fill="#3a6f8b" letter-spacing="1.4">HOLDER'S SIGNATURE</text>
+
+            {/* machine readable zone */}
+            <rect x="0" y="440" width={W} height="100" fill="#ffffff" opacity="0.26" />
+            <g class="idc-t idc-t--ocr" font-size="24" fill="#132a33">
+              {zone.map((line, i) => <text x="52" y={466 + i * 27} textLength="752" lengthAdjust="spacing">{line}</text>)}
+            </g>
+          </svg>
+          <div class="idc__seal" style={`--mask:${svgUrl(sealSvg)}`}></div>
+          <div class="idc__foil"></div>
+          <div class="idc__glare"></div>
+          <div class="idc__grain"></div>
+        </article>
+
+        {/* ---------------- back ---------------- */}
+        <article class="idc__face idc__face--back" aria-label={`Pass, with entry stamps: ${stamps.map((s) => [s.top, s.mid, s.bottom].filter(Boolean).join(' ')).join('; ')}.`}>
+          <svg class="idc__art" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+            <defs>
+              <pattern id="idc-hatch-mint-b" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><path d="M0 0V4" stroke="#7fe6c8" stroke-width="1.1" /></pattern>
+              <filter id="idc-frost" x="-5%" y="-5%" width="110%" height="110%">
+                <feGaussianBlur in="SourceAlpha" stdDeviation="5" result="b" />
+                <feOffset in="b" dx="0" dy="4" result="o" />
+                <feComposite in="o" in2="SourceAlpha" operator="out" result="s" />
+                <feFlood flood-color="#7aa7c9" flood-opacity="0.35" />
+                <feComposite in2="s" operator="in" result="shadow" />
+                <feGaussianBlur in="SourceGraphic" stdDeviation="1.2" result="soft" />
+                <feMerge><feMergeNode in="soft" /><feMergeNode in="shadow" /></feMerge>
+              </filter>
+              {/* worn ink: speckle where the stamp missed the paper, a slow fade where it was pressed lightly */}
+              {[3, 11, 23].map((seed, i) => (
+                <filter id={`idc-ink-${i}`} x="-15%" y="-15%" width="130%" height="130%">
+                  <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed={seed} result="g" />
+                  <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.5 0 0 0 1.75" result="m" />
+                  <feComposite in="SourceGraphic" in2="m" operator="in" result="w" />
+                  <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed={seed + 40} result="b" />
+                  <feColorMatrix in="b" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.6 0 0 0 1.7" result="bm" />
+                  <feComposite in="w" in2="bm" operator="in" result="w2" />
+                  <feDisplacementMap in="w2" in2="b" scale="2.4" />
+                </filter>
+              ))}
+              <path id="idc-edge-b" d={edge(11, 24)} />
+            </defs>
+
+            <g fill="none" stroke="#2b8c93" stroke-width="0.55" opacity="0.14">{backRosette.map((d) => <path d={d} />)}</g>
+            <g fill="none" stroke="#7fd7e3" stroke-width="0.7" opacity="0.4" set:html={backWaves} />
+            <g class="idc__shift idc__shift--b" opacity="0.55">
+              {backBlocks.map((b) => (<><path d={b.lines} fill="none" stroke="#6fe0c0" stroke-width="0.8" opacity="0.7" /><path d={b.top} fill="url(#idc-hatch-mint-b)" stroke="#55d6b0" stroke-width="0.9" /></>))}
+            </g>
+            <text class="idc-t idc-t--micro" font-size="4.6" fill="#2f6f86" opacity="0.5"><textPath href="#idc-edge-b">{micro}</textPath></text>
+
+            {/* the frosted mark, pressed into the plastic */}
+            <g transform="translate(84 146) scale(0.3)" fill="#ffffff" stroke="#ffffff" stroke-width="56" stroke-linejoin="round" opacity="0.9" filter="url(#idc-frost)" set:html={markPaths} />
+
+            <text class="idc-t idc-t--pixel" x="48" y="104" font-size="60" fill="#3b4c58">PASS</text>
+            <text class="idc-t idc-t--mono" x="50" y="124" font-size="8" fill="#3f7a92" letter-spacing="2">ENTRY RECORD · {stamps.length} STAMPS</text>
+            <g stroke="#4cc3d4" stroke-width="1.3">{[50, 54, 58, 62].map((x) => <path d={`M${x} 150V350`} />)}</g>
+
+            {/* the ruled grid the stamps land on */}
+            <g stroke="#53c4d3" stroke-width="1.1" opacity="0.75" fill="none">
+              <rect x={grid.x} y={grid.y} width={grid.cell * grid.cols} height={grid.cell * grid.rows} />
+              {Array.from({ length: grid.cols - 1 }, (_, i) => <path d={`M${grid.x + grid.cell * (i + 1)} ${grid.y}V${grid.y + grid.cell * grid.rows}`} />)}
+              {Array.from({ length: grid.rows - 1 }, (_, i) => <path d={`M${grid.x} ${grid.y + grid.cell * (i + 1)}H${grid.x + grid.cell * grid.cols}`} />)}
+            </g>
+            <g class="idc-stamps" set:html={stampArt} />
+
+            <text class="idc-t idc-t--mono" x="48" y="500" font-size="24" fill="#4a6b77" letter-spacing="1.5">SASANK REDDY</text>
+            <text class="idc-t idc-t--mono" x="808" y="500" font-size="24" fill="#4a6b77" letter-spacing="1.5" text-anchor="end">{holder.doc.slice(-6)}</text>
+          </svg>
+          <div class="idc__foil idc__foil--mark" style={`--mask:${svgUrl(markMaskSvg)}`}></div>
+          <div class="idc__foil"></div>
+          <div class="idc__glare"></div>
+          <div class="idc__grain"></div>
+        </article>
+      </div>
+    </div>
+  </div>
+  <button class="idc__flip" type="button" aria-pressed="false" data-idc-flip>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16" /><path d="M3 21v-5h5" /></svg>
+    <span>Flip ID</span>
+  </button>
+</div>
+
+<style is:global>
+  @property --mx { syntax: '<number>'; inherits: true; initial-value: 0.5; }
+  @property --my { syntax: '<number>'; inherits: true; initial-value: 0.5; }
+
+  .idc { --mx: 0.5; --my: 0.5; --rx: 0deg; --ry: 0deg; --lit: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-5); width: 100%; max-width: 540px; }
+  .idc__stage { width: 100%; perspective: 1400px; container-type: inline-size; }
+  .idc__tilt { transform: rotateX(var(--rx)) rotateY(var(--ry)); transform-style: preserve-3d; }
+  .idc__card { position: relative; aspect-ratio: 856 / 540; transform-style: preserve-3d; transition: transform 900ms cubic-bezier(0.3, 0.7, 0.2, 1); cursor: pointer; }
+  .idc.is-flipped .idc__card { transform: rotateY(180deg); }
+
+  .idc__face {
+    position: absolute; inset: 0; overflow: hidden; isolation: isolate;
+    border-radius: 4.4cqw; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    background:
+      radial-gradient(60% 80% at 12% 20%, #c9d3ff 0%, transparent 60%),
+      radial-gradient(50% 70% at 90% 85%, #a8b6ff 0%, transparent 60%),
+      radial-gradient(55% 60% at 75% 10%, #b9f3df 0%, transparent 65%),
+      radial-gradient(40% 50% at 20% 95%, #9ff0d9 0%, transparent 70%),
+      linear-gradient(135deg, #e3f2fb 0%, #e6fbf4 45%, #dde4ff 100%);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.7),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      0 1px 1px rgba(20, 30, 60, 0.08),
+      0 18px 30px -14px rgba(30, 40, 90, 0.35),
+      0 40px 70px -30px rgba(40, 60, 130, 0.45);
+  }
+  .idc__face--back {
+    transform: rotateY(180deg);
+    background:
+      radial-gradient(60% 70% at 80% 30%, #c8f1f6 0%, transparent 60%),
+      radial-gradient(50% 60% at 10% 80%, #cbd6ff 0%, transparent 60%),
+      radial-gradient(45% 55% at 95% 95%, #b4efe0 0%, transparent 65%),
+      linear-gradient(160deg, #eef8fc 0%, #e4f6f8 50%, #e6ebff 100%);
+  }
+  .dp-root[data-theme='dark'] .idc__face { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 18px 30px -14px rgba(0, 0, 0, 0.6), 0 40px 70px -30px rgba(0, 0, 0, 0.7); }
+
+  .idc__art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .idc-t--mono { font-family: var(--font-mono); }
+  .idc-t--micro { font-family: var(--font-mono); letter-spacing: 0.3px; }
+  .idc-t--pixel { font-family: GeistPixelGrid, var(--font-mono); letter-spacing: 0.5px; }
+  .idc-t--ocr { font-family: 'OCR B', 'OCR-B', var(--font-mono); }
+  .idc-stamp text { fill: currentColor; stroke: none; font-family: var(--font-mono); font-weight: 700; letter-spacing: 0.6px; }
+  .idc-stamp .idc-stamp__big { font-weight: 700; letter-spacing: 1px; }
+  .idc-stamps { mix-blend-mode: multiply; }
+
+  /* the printed holographic layers shift colour as the light moves */
+  .idc__shift { filter: hue-rotate(calc((var(--mx) - 0.5) * 70deg)) saturate(calc(1 + var(--lit) * 0.4)); }
+  .idc__shift--b { filter: hue-rotate(calc((var(--my) - 0.5) * -60deg)); }
+
+  /* foil: a rainbow band seen through a fine diffraction grating; it slides with the light */
+  .idc__foil {
+    position: absolute; inset: 0; pointer-events: none; mix-blend-mode: color-dodge; opacity: calc(0.32 + var(--lit) * 0.3);
+    background: linear-gradient(115deg,
+      transparent 18%, #ff5fb0 28%, #ffd84d 36%, #5dffb5 44%, #4cc9ff 52%, #9a6bff 60%, #ff5fb0 68%, transparent 80%);
+    background-size: 300% 300%;
+    background-position: calc(var(--mx) * 100%) calc(var(--my) * 100%);
+    -webkit-mask-image: repeating-linear-gradient(62deg, #000 0 1px, rgba(0, 0, 0, 0.25) 1px 3px), radial-gradient(farthest-corner at calc(var(--mx) * 100%) calc(var(--my) * 100%), #000 0%, rgba(0, 0, 0, 0.35) 70%);
+    -webkit-mask-composite: source-in; mask-image: repeating-linear-gradient(62deg, #000 0 1px, rgba(0, 0, 0, 0.25) 1px 3px), radial-gradient(farthest-corner at calc(var(--mx) * 100%) calc(var(--my) * 100%), #000 0%, rgba(0, 0, 0, 0.35) 70%);
+    mask-composite: intersect;
+  }
+  .idc__foil--mark {
+    inset: auto; left: calc(84 / 856 * 100%); top: calc(146 / 540 * 100%); width: calc(1073 * 0.3 / 856 * 100%); height: calc(835 * 0.3 / 540 * 100%);
+    mix-blend-mode: hard-light; opacity: calc(0.35 + var(--lit) * 0.35); background-size: 220% 220%;
+    -webkit-mask: var(--mask) center / contain no-repeat; mask: var(--mask) center / contain no-repeat;
+  }
+
+  /* the hologram seal over the portrait's corner: a full spectrum that turns as the card tilts */
+  .idc__seal {
+    position: absolute; left: calc(254 / 856 * 100%); top: calc(330 / 540 * 100%); width: calc(92 / 856 * 100%); aspect-ratio: 1;
+    background:
+      conic-gradient(from calc(var(--mx) * 360deg + var(--my) * 120deg), #ff6fb5, #ffd166, #6dffb3, #5ec8ff, #a77bff, #ff6fb5);
+    -webkit-mask: var(--mask) center / contain no-repeat; mask: var(--mask) center / contain no-repeat;
+    opacity: calc(0.75 + var(--lit) * 0.25); filter: saturate(1.15) brightness(1.02) drop-shadow(0 0 0.6px rgba(255, 255, 255, 0.9));
+  }
+
+  /* glare: where the light catches the laminate */
+  .idc__glare {
+    position: absolute; inset: 0; pointer-events: none; mix-blend-mode: soft-light;
+    background:
+      radial-gradient(circle at calc(var(--mx) * 100%) calc(var(--my) * 100%), rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.35) 22%, transparent 55%),
+      linear-gradient(calc(105deg + (var(--mx) - 0.5) * 40deg), transparent 35%, rgba(255, 255, 255, 0.5) 48%, transparent 60%);
+    opacity: calc(0.45 + var(--lit) * 0.55);
+  }
+
+  /* grain and hairline scratches in the laminate */
+  .idc__grain {
+    position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: 0.32;
+    background-image:
+      url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.42 0 0 0 0 0.5 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 856 540'%3E%3Cg stroke='%23ffffff' stroke-width='0.7' fill='none' opacity='0.9'%3E%3Cpath d='M120 60l90 38M480 310l120 -46M610 90l-40 70M300 470l70 -20M700 420l60 30M380 150l36 52M60 300l40 -12M520 40l64 18'/%3E%3C/g%3E%3Cg stroke='%2340506a' stroke-width='0.5' fill='none' opacity='0.5'%3E%3Cpath d='M240 120l50 22M640 360l-70 40M420 500l40 -36M760 200l-30 50'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 220px 220px, 100% 100%;
+  }
+
+  .idc__flip {
+    display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border: 0; border-radius: 10px;
+    background: var(--ground-high); color: var(--ink-muted); font-family: var(--font-sans); font-size: 15px; line-height: 20px; cursor: pointer;
+    transition: color 160ms ease, background 160ms ease;
+  }
+  .idc__flip:hover { color: var(--ink); }
+  .idc__flip svg { transition: transform 500ms cubic-bezier(0.3, 0.7, 0.2, 1); }
+  .idc.is-flipped .idc__flip svg { transform: rotate(180deg); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .idc__card, .idc__flip svg { transition: none; }
+  }
+</style>
+
+<script is:inline data-astro-rerun>
+  ;(() => {
+    document.querySelectorAll('[data-idc]').forEach((root) => {
+      if (root.dataset.ready) return
+      root.dataset.ready = '1'
+      const stage = root.querySelector('.idc__stage')
+      const card = root.querySelector('.idc__card')
+      const button = root.querySelector('[data-idc-flip]')
+      const [front, back] = root.querySelectorAll('.idc__face')
+      back.setAttribute('aria-hidden', 'true')
+
+      const flip = () => {
+        const on = root.classList.toggle('is-flipped')
+        button.setAttribute('aria-pressed', String(on))
+        front.setAttribute('aria-hidden', String(on))
+        back.setAttribute('aria-hidden', String(!on))
+      }
+      button.addEventListener('click', flip)
+      card.addEventListener('click', flip)
+
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+      // the light eases towards a target: the pointer while it is over the card, otherwise a slow
+      // figure of eight, so the foil still moves on a phone. Only the pointer tilts the card: a
+      // transform that changes every frame makes the browser draw the card at low resolution, so with
+      // nothing over it the card holds still (and sharp) and only the light moves.
+      const now = { x: 0.5, y: 0.5, lit: 0, rx: 0, ry: 0 }
+      let target = null
+      let running = false
+      let frame = 0
+      const t0 = performance.now()
+      const tick = (t) => {
+        const s = (t - t0) / 1000
+        const goal = target || { x: 0.5 + 0.28 * Math.sin(s * 0.45), y: 0.5 + 0.18 * Math.sin(s * 0.9), lit: 0 }
+        const k = target ? 0.18 : 0.05
+        now.x += (goal.x - now.x) * k
+        now.y += (goal.y - now.y) * k
+        now.lit += ((target ? 1 : 0) - now.lit) * 0.1
+        root.style.setProperty('--mx', now.x.toFixed(4))
+        root.style.setProperty('--my', now.y.toFixed(4))
+        root.style.setProperty('--lit', now.lit.toFixed(3))
+        const rx = target ? (0.5 - target.y) * 16 : 0
+        const ry = target ? (target.x - 0.5) * 22 : 0
+        if (Math.abs(rx - now.rx) > 0.02 || Math.abs(ry - now.ry) > 0.02) {
+          now.rx += (rx - now.rx) * 0.16
+          now.ry += (ry - now.ry) * 0.16
+          // snap the last hair of the way, so the transform stops changing
+          if (Math.abs(rx - now.rx) <= 0.02 && Math.abs(ry - now.ry) <= 0.02) { now.rx = rx; now.ry = ry }
+          root.style.setProperty('--rx', `${now.rx.toFixed(2)}deg`)
+          root.style.setProperty('--ry', `${now.ry.toFixed(2)}deg`)
+        }
+        if (running) frame = requestAnimationFrame(tick)
+      }
+      const start = () => { if (!running) { running = true; frame = requestAnimationFrame(tick) } }
+      const stop = () => { running = false; cancelAnimationFrame(frame) }
+
+      const aim = (e) => {
+        const r = stage.getBoundingClientRect()
+        target = { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) }
+      }
+      stage.addEventListener('pointermove', aim)
+      stage.addEventListener('pointerdown', aim)
+      stage.addEventListener('pointerleave', () => (target = null))
+      stage.addEventListener('pointercancel', () => (target = null))
+
+      // only animate while the card is on screen
+      new IntersectionObserver(([entry]) => (entry.isIntersecting ? start() : stop())).observe(root)
+    })
+  })()
+</script>

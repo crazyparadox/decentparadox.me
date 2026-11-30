@@ -4,8 +4,9 @@
 import PageHead from '@/components/PageHead.astro'
 import Doodle from '@/components/sheet/Doodle.astro'
 import Hello from '@/components/sheet/Hello.astro'
+import IdCard from '@/components/id/IdCard.astro'
+import Lately from '@/components/sheet/Lately.astro'
 import ProjectPlate from '@/components/sheet/ProjectPlate.astro'
-import Recently from '@/components/sheet/Recently.astro'
 import Tip from '@/components/sheet/Tip.astro'
 import { SITE } from '@/consts'
 import Layout from '@/layouts/Layout.astro'
@@ -40,6 +41,7 @@ const stamp = (d: Date) => `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.
       <p class="dp-body hero__role">
         Design Engineer. I work at
         <Tip id="flam" href="https://flamapp.ai" image="/static/images/tips/flam.jpg?v=2" alt="The mascot riding on the roof of a car made of streaks of red light">Flam</Tip>.
+        <Lately />
       </p>
     </div>
     <h1 class="dp-statement hero__h">
@@ -54,7 +56,7 @@ const stamp = (d: Date) => `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.
         <h2 class="dp-statement dp-statement--md">
           ok, a bit about <em data-scribble="underline">me</em>.
         </h2>
-        <Recently />
+        <IdCard />
       </div>
       <div class="about__body">
         <p class="dp-body">
