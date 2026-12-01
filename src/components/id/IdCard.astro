@@ -2,7 +2,7 @@
 // The about section's ID card: one holographic identity card, drawn with the security features a real one
 // carries. Portrait, numbered fields with microprint baselines, signature, contact chip, a changeable laser
 // image (ghost portrait one way, expiry year the other), a hologram seal, a diffractive stripe, a QR code to
-// this site, the card number laser-perforated, an embossed mark, security fibres, a pattern that only shows
+// this site, the card number laser-perforated, an embossed seal, security fibres, a pattern that only shows
 // under the light, and a TD1 machine readable zone, all over guilloche, microtext, twisting ribbons and a stacked ring.
 // The foil, glare and hidden pattern follow the pointer and the card tilts towards it; with nothing over
 // it the light drifts and the card holds still. Fixed in place for reduced motion.
@@ -54,12 +54,14 @@ const micro = 'SASANK REDDY ✦ DECENTPARADOX.ME ✦ DESIGN ENGINEER ✦ '.repea
 const edge = (i: number, r: number) => `M${i + r} ${i}H${W - i - r}A${r} ${r} 0 0 1 ${W - i} ${i + r}V${H - i - r}A${r} ${r} 0 0 1 ${W - i - r} ${H - i}H${i + r}A${r} ${r} 0 0 1 ${i} ${H - i - r}V${i + r}A${r} ${r} 0 0 1 ${i + r} ${i}Z`
 
 // shapes the foil layers are cut to, as masks
+// a four-point star, the neutral figure used wherever the card needs a small motif
+const STAR = 'M0 -12Q1.6 -1.6 12 0Q1.6 1.6 0 12Q-1.6 1.6 -12 0Q-1.6 -1.6 0 -12Z'
 const svgUrl = (s: string) => `url("data:image/svg+xml;utf8,${encodeURIComponent(s)}")`
-const sealSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100"><g fill="none" stroke="#000"><circle r="47" stroke-width="3"/><circle r="41" stroke-width="0.8"/>${Array.from({ length: 36 }, (_, i) => `<path d="M0 -41V-47" stroke-width="1.2" transform="rotate(${i * 10})"/>`).join('')}<path d="${rosette(0, 0, 22, 3, 8, 0, 500)}" stroke-width="0.6"/></g><g transform="translate(-24 -19) scale(0.045)" fill="#000">${markPaths}</g></svg>`
+const sealSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100"><g fill="none" stroke="#000"><circle r="47" stroke-width="3"/><circle r="41" stroke-width="0.8"/>${Array.from({ length: 36 }, (_, i) => `<path d="M0 -41V-47" stroke-width="1.2" transform="rotate(${i * 10})"/>`).join('')}<path d="${rosette(0, 0, 22, 3, 8, 0, 500)}" stroke-width="0.6"/></g><path d="${STAR}" transform="scale(1.1)" fill="#000"/></svg>`
 // the diffractive stripe: a column of small marks between wavy rails
-const stripeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 440" preserveAspectRatio="none"><rect width="30" height="440" fill="#000" fill-opacity="0.38"/><path d="M0.6 0V440M29.4 0V440" stroke="#000" stroke-width="1.2"/><g fill="none" stroke="#000" stroke-width="1.1">${Array.from({ length: 9 }, (_, i) => `<path d="M${2 + i * 3.25} 0${Array.from({ length: 45 }, (_, k) => `Q${2 + i * 3.25 + (k % 2 ? 1.4 : -1.4)} ${k * 10 + 5} ${2 + i * 3.25} ${k * 10 + 10}`).join('')}"/>`).join('')}</g>${Array.from({ length: 11 }, (_, i) => `<g transform="translate(5 ${14 + i * 40}) scale(0.019)" fill="#000">${markPaths}</g>`).join('')}</svg>`
+const stripeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 440" preserveAspectRatio="none"><rect width="30" height="440" fill="#000" fill-opacity="0.38"/><path d="M0.6 0V440M29.4 0V440" stroke="#000" stroke-width="1.2"/><g fill="none" stroke="#000" stroke-width="1.1">${Array.from({ length: 9 }, (_, i) => `<path d="M${2 + i * 3.25} 0${Array.from({ length: 45 }, (_, k) => `Q${2 + i * 3.25 + (k % 2 ? 1.4 : -1.4)} ${k * 10 + 5} ${2 + i * 3.25} ${k * 10 + 10}`).join('')}"/>`).join('')}</g>${Array.from({ length: 22 }, (_, i) => `<path d="M15 ${8 + i * 20}l7 6-7 6-7-6Z" fill="#000"/>`).join('')}</svg>`
 // what shows under the light: the mark and the site's name, in fluorescent ink
-const uvSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="120" viewBox="0 0 180 120"><g transform="translate(18 18) scale(0.05) rotate(-12)" fill="#13d18a">${markPaths}</g><g transform="translate(108 70) scale(0.04) rotate(10)" fill="#ff3fb4">${markPaths}</g><text x="84" y="28" font-family="monospace" font-size="8" fill="#ff3fb4" transform="rotate(-12 84 28)">DECENTPARADOX</text><text x="6" y="104" font-family="monospace" font-size="8" fill="#13d18a" transform="rotate(-12 6 104)">SASANK REDDY</text></svg>`
+const uvSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="120" viewBox="0 0 180 120"><path d="${STAR}" transform="translate(34 40) scale(1.6)" fill="#13d18a"/><path d="${STAR}" transform="translate(130 82) scale(1.2)" fill="#ff3fb4"/><circle cx="150" cy="30" r="9" fill="none" stroke="#13d18a" stroke-width="2"/><text x="84" y="28" font-family="monospace" font-size="8" fill="#ff3fb4" transform="rotate(-12 84 28)">DECENTPARADOX</text><text x="6" y="104" font-family="monospace" font-size="8" fill="#13d18a" transform="rotate(-12 6 104)">SASANK REDDY</text></svg>`
 ---
 
 <div class="idc" data-idc>
@@ -143,11 +145,15 @@ const uvSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="120" 
             ))}
           </g>
 
-          {/* the mark, embossed: a lit edge above and a shadow below the same shape */}
-          <g transform="translate(518 368) scale(0.052)">
-            <g transform="translate(-28 -28)" fill="#ffffff" opacity="0.95" set:html={markPaths} />
-            <g transform="translate(28 28)" fill="#3b5a72" opacity="0.4" set:html={markPaths} />
-            <g fill="#d9e8f3" set:html={markPaths} />
+          {/* a raised round seal: a lit edge above and a shadow below the same shapes */}
+          <g transform="translate(548 392)">
+            {[{ dx: -0.9, fill: '#ffffff', o: 0.95 }, { dx: 0.9, fill: '#3b5a72', o: 0.4 }, { dx: 0, fill: '#d9e8f3', o: 1 }].map((l) => (
+              <g transform={`translate(${l.dx} ${l.dx})`} fill={l.fill} opacity={l.o}>
+                <path d="M0 -24A24 24 0 1 1 0 24A24 24 0 1 1 0 -24ZM0 -20A20 20 0 1 0 0 20A20 20 0 1 0 0 -20Z" fill-rule="evenodd" />
+                {Array.from({ length: 24 }, (_, i) => <circle cx={16 * Math.cos((i * Math.PI) / 12)} cy={16 * Math.sin((i * Math.PI) / 12)} r="1" />)}
+                <path d={STAR} transform="scale(0.8)" />
+              </g>
+            ))}
           </g>
           <g fill="none" stroke="#2b8c93" stroke-width="0.4" opacity="0.35"><path d={smallRosette} /></g>
 
