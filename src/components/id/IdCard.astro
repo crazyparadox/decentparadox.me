@@ -35,10 +35,10 @@ const signInk = inner(signRaw, '#1b2f86')
 const ribbons =
   band([[360, 580], [360, 502], [619, 502], [619, 21], [21, 21], [21, 580]], 40, 6, 6.5) +
   band([[900, 386], [702, 386], [702, 580]], 40, 6, 6.5)
-// morph: the halftone sky (a mask of dot rows in the site blue; a lighter blue copy shows round the pointer),
+// morph: the halftone sky (a mask of dot rows in the site blue; a UV violet copy shows round the pointer),
 // the crest cut out of it (./crest-art.ts), sparks, and soft clearings behind the data
 const dots = morph ? halftoneRows(7.5, 3.4, 330) : []
-const HT_INK = { base: '#1f3bff', tint: '#5b7cff' }
+const HT_INK = { base: '#1f3bff', tint: '#7a4dff' }
 const sparks = morph ? [[619, 128], [619, 196], [619, 264], [619, 332], [619, 400], [24, 24], [832, 520], [22, 520], [600, 520]].map(([x, y], i) => spark(x, y, i < 5 ? 7 : 9)).join('') : ''
 // soft clearings behind the content: the art fades out towards the data instead of being boxed off
 const VEILS = [
@@ -73,7 +73,7 @@ const holes = perforation(holder.doc.slice(-4), 3.6)
 
 // UV ink: printing that is invisible in daylight and shows faintly under a UV lamp, only round the
 // pointer (see .idc__uv). One feature, the way a real card has one: a guilloche field of two families of
-// fine waves crossing out of phase (they knit into a chain of lenses), with the logomark as a large emblem.
+// fine waves crossing out of phase (they knit into a chain of lenses).
 const uvWaves = (phase: number) => {
   const hp = 38, a = 4.6 // half period and amplitude
   let d = ''
@@ -136,7 +136,7 @@ const sealSvg = morph
             <svg viewBox={`0 0 ${W} ${H}`}>
               <defs>
                 {/* the same ink as the bottom lattice, mirrored: the site blue at 30% on the top edge, clear where
-                  the dot rows end (y 330); the pointer copy is a lighter blue on the same fade */}
+                  the dot rows end (y 330); the pointer copy is UV violet on the same fade */}
                 <linearGradient id={`idc-ht-${copy}`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="330">
                   <stop offset="0" stop-color={HT_INK[copy]} stop-opacity="0.3" />
                   <stop offset="1" stop-color={HT_INK[copy]} stop-opacity="0" />
@@ -160,6 +160,14 @@ const sealSvg = morph
               <g mask={`url(#idc-ht-crest-${copy})`}>
                 <rect width={W} height={H} fill={`url(#idc-ht-${copy})`} mask={`url(#idc-ht-mask-${copy})`} />
               </g>
+              {/* under UV the bottom lattice shifts to violet too: a violet copy on the lattice's own fade, in
+                the pointer copy only, so it shows round the pointer through the blue lattice above */}
+              {copy === 'tint' && (
+                <>
+                  <linearGradient id="idc-lattice-uv" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color={HT_INK.tint} stop-opacity="0" /><stop offset="1" stop-color={HT_INK.tint} stop-opacity="0.35" /></linearGradient>
+                  <path d={LATTICE_D} transform={LATTICE_TRANSFORM} fill-rule="evenodd" fill="url(#idc-lattice-uv)" />
+                </>
+              )}
             </svg>
           </div>
         ))}
@@ -288,17 +296,13 @@ const sealSvg = morph
         <div class="idc__seal" style={`--mask:${svgUrl(sealSvg)}`}></div>
         <div class="idc__foil"></div>
         <div class="idc__glare"></div>
-        {/* UV, above the foil and glare (a UV torch kills the white highlight): a violet lamp cast round the
-          pointer, and the fluorescent ink it reveals. Both are dark
-          until the pointer is over the card (--lit), so in daylight the card is unchanged */}
-        <div class="idc__uv-lamp" aria-hidden="true"></div>
+        {/* UV ink, above the foil and glare: only the printed elements appear round the pointer, the card's
+          own colour never changes; hidden until the pointer is over the card (--lit) */}
         <svg class="idc__uv" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
           <g fill="none" stroke-width="0.55">
             <path d={uvWaveA} stroke="#1fbfe0" />
             <path d={uvWaveB} stroke="#d23fc0" />
           </g>
-          {/* the emblem: the logomark, outlined, 280 wide, centred behind the details */}
-          <g transform="translate(331 192) scale(0.26)" fill="#6a4dff" fill-opacity="0.1" stroke="#6a4dff" stroke-width="5" set:html={markPaths} />
         </svg>
         <div class="idc__grain"></div>
       </article>
@@ -422,18 +426,13 @@ const sealSvg = morph
   }
 
   /* grain and hairline scratches in the laminate */
-  /* UV lamp: a faint violet tint round the pointer; the ink above it comes up softly inside the same pool */
-  .idc__uv-lamp, .idc__uv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  .idc__uv-lamp {
-    background: radial-gradient(circle at calc(var(--mx) * 100%) calc(var(--my) * 100%), rgba(120, 80, 255, 0.14) 0%, rgba(120, 80, 255, 0.06) 18%, rgba(120, 80, 255, 0) 34%);
-    mix-blend-mode: multiply; opacity: var(--lit);
-  }
+  /* UV ink: the waves come up softly round the pointer, nothing else changes */
   .idc__uv {
-    display: block; opacity: calc(var(--lit) * 0.75);
+    position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+    display: block; opacity: calc(var(--lit) * 0.45);
     -webkit-mask-image: radial-gradient(circle at calc(var(--mx) * 100%) calc(var(--my) * 100%), #000 0%, rgba(0, 0, 0, 0.45) 16%, transparent 32%);
     mask-image: radial-gradient(circle at calc(var(--mx) * 100%) calc(var(--my) * 100%), #000 0%, rgba(0, 0, 0, 0.45) 16%, transparent 32%);
   }
-  .dp-root[data-theme='dark'] .idc__uv-lamp { mix-blend-mode: screen; background: radial-gradient(circle at calc(var(--mx) * 100%) calc(var(--my) * 100%), rgba(120, 70, 255, 0.12) 0%, rgba(120, 70, 255, 0.05) 18%, rgba(120, 70, 255, 0) 34%); }
 
   .idc__grain {
     position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: 0.32;
