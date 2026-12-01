@@ -38,31 +38,6 @@ export function waves(x0: number, x1: number, y0: number, lines: number, gap: nu
   return out
 }
 
-// a block drawn the way the reference hologram draws them: the same outline repeated a little higher
-// each time, so the block reads as a stack of thin printed lines
-export function isoBlock(cx: number, cy: number, s: number, layers: number, gap = 3.2) {
-  const rh = (y: number) => `M${f(cx)} ${f(y - s / 2)}L${f(cx + s)} ${f(y)}L${f(cx)} ${f(y + s / 2)}L${f(cx - s)} ${f(y)}Z`
-  let p = ''
-  for (let k = 0; k < layers; k++) p += rh(cy - k * gap)
-  const top = cy - (layers - 1) * gap
-  // the three upright edges you would see
-  p += `M${f(cx - s)} ${f(cy)}V${f(top)}M${f(cx + s)} ${f(cy)}V${f(top)}M${f(cx)} ${f(cy + s / 2)}V${f(top + s / 2)}`
-  return { lines: p, top: rh(top) }
-}
-
-// the logomark, extruded: n copies of its outline, each nudged up and to the right
-export function extrudedMark(x: number, y: number, scale: number, rotate: number, n: number, step: number) {
-  let back = ''
-  for (let i = n - 1; i > 0; i--) {
-    back += `<g transform="translate(${f(i * step)} ${f(-i * step)})" opacity="${f(0.35 + (0.5 * (n - i)) / n)}"><path d="${MARK_HOOK}"/><path d="${MARK_DOT}"/></g>`
-  }
-  return {
-    transform: `translate(${x} ${y}) rotate(${rotate}) scale(${scale})`,
-    back,
-    face: `<path d="${MARK_HOOK}"/><path d="${MARK_DOT}"/>`,
-  }
-}
-
 export const markPaths = `<path d="${MARK_HOOK}"/><path d="${MARK_DOT}"/>`
 
 /* ---------- machine readable zone (ICAO 9303, TD1: three lines of thirty) ---------- */
@@ -132,4 +107,37 @@ export function chip(w: number, h: number) {
       <path d="M${f(cx)} 0V${f(h * 0.2)}M${f(cx)} ${f(h * 0.8)}V${h}"/>
     </g>
     <rect x="1.5" y="1.5" width="${w - 3}" height="${f(h * 0.45)}" rx="7" fill="#fff" opacity="0.18"/>`
+}
+
+/* ---------- extruded shapes ---------- */
+
+// the outline of a shape centred on (cx, cy), for the stacked-line blocks
+type Outline = (cx: number, cy: number) => string
+export const SHAPES = {
+  // flat ellipse: a cylinder once stacked
+  disc: (rx: number, ry: number): Outline => (cx, cy) =>
+    `M${f(cx - rx)} ${f(cy)}A${rx} ${ry} 0 1 0 ${f(cx + rx)} ${f(cy)}A${rx} ${ry} 0 1 0 ${f(cx - rx)} ${f(cy)}Z`,
+  // ring: an ellipse with a hole, filled even-odd
+  ring: (rx: number, ry: number, t: number): Outline => (cx, cy) =>
+    SHAPES.disc(rx, ry)(cx, cy) + SHAPES.disc(rx * t, ry * t)(cx, cy),
+  // triangle seen from above at an angle: a prism once stacked
+  tri: (s: number): Outline => (cx, cy) => `M${f(cx)} ${f(cy - s * 0.55)}L${f(cx + s)} ${f(cy + s * 0.35)}L${f(cx - s)} ${f(cy + s * 0.35)}Z`,
+  // hexagon, flattened: a hex prism once stacked
+  hex: (s: number): Outline => (cx, cy) =>
+    'M' + Array.from({ length: 6 }, (_, k) => `${f(cx + s * Math.cos((Math.PI / 3) * k))} ${f(cy + s * 0.5 * Math.sin((Math.PI / 3) * k))}`).join('L') + 'Z',
+  // four-point sparkle
+  spark: (s: number): Outline => (cx, cy) =>
+    `M${f(cx)} ${f(cy - s * 0.6)}Q${f(cx + s * 0.12)} ${f(cy - s * 0.08)} ${f(cx + s)} ${f(cy)}Q${f(cx + s * 0.12)} ${f(cy + s * 0.08)} ${f(cx)} ${f(cy + s * 0.6)}Q${f(cx - s * 0.12)} ${f(cy + s * 0.08)} ${f(cx - s)} ${f(cy)}Q${f(cx - s * 0.12)} ${f(cy - s * 0.08)} ${f(cx)} ${f(cy - s * 0.6)}Z`,
+  // arch: a half ring standing on its feet
+  arch: (r: number, t: number): Outline => (cx, cy) => {
+    const ri = r * t
+    return `M${f(cx - r)} ${f(cy)}A${r} ${r * 0.62} 0 0 1 ${f(cx + r)} ${f(cy)}L${f(cx + ri)} ${f(cy)}A${ri} ${ri * 0.62} 0 0 0 ${f(cx - ri)} ${f(cy)}Z`
+  },
+}
+
+// stack an outline: the same shape repeated a little higher each time, the top one solid
+export function extrude(shape: Outline, cx: number, cy: number, layers: number, gap = 3) {
+  let lines = ''
+  for (let k = 0; k < layers - 1; k++) lines += shape(cx, cy - k * gap)
+  return { lines, top: shape(cx, cy - (layers - 1) * gap) }
 }
