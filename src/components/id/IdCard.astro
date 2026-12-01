@@ -5,8 +5,9 @@
 // and Telugu with microprint baselines, signature, contact chip, a changeable laser image (ghost portrait one
 // way, expiry year the other), a hologram seal, a QR code to this site, the card number laser-perforated, the
 // logo embossed, security fibres, a void strip, microtext round the edge and the seal, and a linen texture.
-// The foil and glare follow the pointer and the card tilts towards it; with nothing over it the light drifts
-// and the card holds still. Fixed in place for reduced motion.
+// The card is taped to the wall at its bottom corners and leans forward from the top; hover presses it flat.
+// The foil and glare follow the pointer; with nothing over it the light drifts. Fixed in place for reduced
+// motion.
 // Art helpers: ./card-art.ts. Everything is drawn in one 856 x 540 space (ID-1 size, ten units a millimetre).
 import { H, W, band, chip, fibres, markPaths, perforation, rosette } from './card-art'
 import { halftoneRows, spark, spikyStar } from './card-morph'
@@ -117,8 +118,8 @@ const sealSvg = morph
 
 <div class={`idc idc--${skin}`} data-idc>
   <div class="idc__stage">
-    {/* the card's shadow on the wall. Taped only at the bottom, the card leans forward from the top, so its
-      shadow falls lower and softer under the lifted top and tightens to nothing at the taped edge */}
+    {/* the card's shadow on the wall: taped only at the bottom, the card leans forward from the top, so its
+      shadow falls away under the lifted top and tightens to nothing at the taped edge */}
     <div class="idc__wall-shadow" aria-hidden="true"></div>
     <div class="idc__tilt">
       <article class="idc__face" aria-label={`Identity card ${holder.doc}. Name: Sasank Reddy. Role: design engineer. Affiliation: Flam. Lives in Bengaluru, India. Issued ${issued}, expires ${expires}. The QR code opens decentparadox.me.`}>
@@ -323,16 +324,24 @@ const sealSvg = morph
   @property --mx { syntax: '<number>'; inherits: true; initial-value: 0.5; }
   @property --my { syntax: '<number>'; inherits: true; initial-value: 0.5; }
 
-  .idc { --mx: 0.5; --my: 0.5; --rx: 0deg; --ry: 0deg; --lit: 0; width: 100%; max-width: 396px; }
+  .idc { --mx: 0.5; --my: 0.5; --lit: 0; width: 100%; max-width: 396px; }
   .idc__stage { position: relative; width: 100%; perspective: 1400px; container-type: inline-size; }
   /* the lean: taped at the bottom, the top tips forward off the wall, pivoting on the bottom edge. Hover
-     pushes it back flat against the wall (--lit eases 0 to 1 while the pointer is over the card) */
-  .idc__tilt { --lean: calc(-9deg * (1 - var(--lit))); position: relative; aspect-ratio: 856 / 540; transform-origin: 50% 100%; transform: rotateX(calc(var(--lean) + var(--rx))) rotateY(var(--ry)); }
+     pushes it back flat against the wall (--lit eases 0 to 1 while the pointer is over the card). Only the
+     top moves: the card hinges on its taped bottom edge and never turns side to side */
+  .idc__tilt { --lean: calc(-9deg * (1 - var(--lit))); position: relative; aspect-ratio: 856 / 540; transform-origin: 50% 100%; transform: rotateX(var(--lean)); }
+  /* light from the upper left: the leaning card throws its shadow down and to the right. The shadow is skewed
+     about the bottom edge, so it is offset most under the lifted top and not at all at the taped bottom, and
+     softens towards the bottom where the card meets the wall. Pressed flat on hover, it slides back under
+     the card and all but goes */
   .idc__wall-shadow {
-    position: absolute; left: -2%; right: -2%; top: 9%; bottom: 6%; border-radius: 4.4cqw; pointer-events: none;
-    background: rgba(45, 35, 20, 0.3); filter: blur(12px); opacity: calc(1 - var(--lit) * 0.75);
-    -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.5) 45%, transparent 90%);
-    mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.5) 45%, transparent 90%);
+    --away: calc(1 - var(--lit));
+    position: absolute; inset: 0; border-radius: 4.4cqw; pointer-events: none;
+    background: rgba(45, 35, 20, 0.32); filter: blur(10px); opacity: calc(0.25 + var(--away) * 0.75);
+    transform-origin: 50% 100%;
+    transform: translateY(calc(var(--away) * 3%)) skewX(calc(var(--away) * -5deg));
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.6) 50%, transparent 92%);
+    mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.6) 50%, transparent 92%);
   }
   .dp-root[data-theme='dark'] .idc__wall-shadow { background: rgba(0, 0, 0, 0.6); }
 
@@ -430,7 +439,7 @@ const sealSvg = morph
     mask-composite: intersect;
   }
 
-  /* the hologram seal over the portrait's corner: a full spectrum that turns as the card tilts */
+  /* the hologram seal over the portrait's corner: a full spectrum that turns with the light */
   .idc__seal {
     position: absolute; left: calc(240 / 856 * 100%); top: calc(398 / 540 * 100%); width: calc(92 / 856 * 100%); aspect-ratio: 1;
     background: conic-gradient(from calc(var(--mx) * 360deg + var(--my) * 120deg), #ff6fb5, #ffd166, #6dffb3, #5ec8ff, #a77bff, #ff6fb5);
@@ -475,10 +484,9 @@ const sealSvg = morph
       const stage = root.querySelector('.idc__stage')
 
       // the light eases towards a target: the pointer while it is over the card, otherwise a slow
-      // figure of eight, so the foil still moves on a phone. Only the pointer tilts the card: a
-      // transform that changes every frame makes the browser draw the card at low resolution, so with
-      // nothing over it the card holds still (and sharp) and only the light moves.
-      const now = { x: 0.5, y: 0.5, lit: 0, rx: 0, ry: 0 }
+      // figure of eight, so the foil still moves on a phone. --lit also drives the push: the card leans
+      // off the wall and hover presses it flat (see .idc__tilt).
+      const now = { x: 0.5, y: 0.5, lit: 0 }
       let target = null
       let running = false
       let frame = 0
@@ -493,16 +501,6 @@ const sealSvg = morph
         root.style.setProperty('--mx', now.x.toFixed(4))
         root.style.setProperty('--my', now.y.toFixed(4))
         root.style.setProperty('--lit', now.lit.toFixed(3))
-        const rx = target ? (0.5 - target.y) * 16 : 0
-        const ry = target ? (target.x - 0.5) * 22 : 0
-        if (Math.abs(rx - now.rx) > 0.02 || Math.abs(ry - now.ry) > 0.02) {
-          now.rx += (rx - now.rx) * 0.16
-          now.ry += (ry - now.ry) * 0.16
-          // snap the last hair of the way, so the transform stops changing
-          if (Math.abs(rx - now.rx) <= 0.02 && Math.abs(ry - now.ry) <= 0.02) { now.rx = rx; now.ry = ry }
-          root.style.setProperty('--rx', `${now.rx.toFixed(2)}deg`)
-          root.style.setProperty('--ry', `${now.ry.toFixed(2)}deg`)
-        }
         if (running) frame = requestAnimationFrame(tick)
       }
       const start = () => { if (!running) { running = true; frame = requestAnimationFrame(tick) } }
