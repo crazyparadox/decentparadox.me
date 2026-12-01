@@ -24,39 +24,7 @@ export function rosette(cx: number, cy: number, R: number, r: number, d: number,
   return p + 'Z'
 }
 
-// a bundle of sine lines, the wavy band printed under the text on cards and notes
-export function waves(x0: number, x1: number, y0: number, lines: number, gap: number, amp: number, len: number) {
-  let out = ''
-  for (let j = 0; j < lines; j++) {
-    let p = ''
-    for (let x = x0; x <= x1; x += 4) {
-      const y = y0 + j * gap + amp * Math.sin(x / len + j * 0.38) + (amp / 3) * Math.sin(x / (len * 0.37) - j * 0.2)
-      p += `${x === x0 ? 'M' : 'L'}${f(x)} ${f(y)}`
-    }
-    out += `<path d="${p}"/>`
-  }
-  return out
-}
-
 export const markPaths = `<path d="${MARK_HOOK}"/><path d="${MARK_DOT}"/>`
-
-/* ---------- machine readable zone (ICAO 9303, TD1: three lines of thirty) ---------- */
-
-const value = (c: string) => (c === '<' ? 0 : /\d/.test(c) ? +c : c.charCodeAt(0) - 55)
-export const check = (s: string) => String([...s].reduce((sum, c, i) => sum + value(c) * [7, 3, 1][i % 3], 0) % 10)
-const pad = (s: string, n: number) => (s + '<'.repeat(n)).slice(0, n)
-
-export function mrz(o: { doc: string; nation: string; surname: string; given: string; expiry: string }) {
-  const doc = pad(o.doc, 9)
-  const l1 = `I<${o.nation}${doc}${check(doc)}${'<'.repeat(15)}`
-  // birth date and sex are left as filler: the card does not say them
-  const birth = '<<<<<<'
-  const head = `${birth}${check(birth)}<${o.expiry}${check(o.expiry)}${o.nation}${'<'.repeat(11)}`
-  const composite = check(l1.slice(5, 30) + head.slice(0, 7) + head.slice(8, 15) + head.slice(18, 29))
-  const l2 = head + composite
-  const l3 = pad(`${o.surname}<<${o.given}`.replace(/ /g, '<'), 30)
-  return [l1, l2, l3]
-}
 
 /* ---------- fibres, perforation, chip ---------- */
 
@@ -109,49 +77,48 @@ export function chip(w: number, h: number) {
     <rect x="1.5" y="1.5" width="${w - 3}" height="${f(h * 0.45)}" rx="7" fill="#fff" opacity="0.18"/>`
 }
 
-/* ---------- ribbons ---------- */
+/* ---------- the pattern ---------- */
 
 type P = [number, number]
-// a twisting ribbon along a cubic curve: n lines spread across its width, the width swinging through
-// zero as it twists, so the bundle pinches and flips like printed ribbon guilloche
-export function ribbon(p0: P, c1: P, c2: P, p3: P, n: number, width: number, twists: number, steps = 90) {
-  const at = (t: number, i: 0 | 1) => {
-    const u = 1 - t
-    return u * u * u * p0[i] + 3 * u * u * t * c1[i] + 3 * u * t * t * c2[i] + t * t * t * p3[i]
-  }
-  const tan = (t: number, i: 0 | 1) => {
-    const u = 1 - t
-    return 3 * u * u * (c1[i] - p0[i]) + 6 * u * t * (c2[i] - c1[i]) + 3 * t * t * (p3[i] - c2[i])
-  }
-  let d = ''
-  for (let j = 0; j < n; j++) {
-    const k = j / (n - 1) - 0.5
-    for (let s = 0; s <= steps; s++) {
-      const t = s / steps
-      const tx = tan(t, 0), ty = tan(t, 1), len = Math.hypot(tx, ty) || 1
-      const w = width * Math.cos(Math.PI * twists * t) * (0.55 + 0.45 * Math.sin(Math.PI * t))
-      d += `${s ? 'L' : 'M'}${f(at(t, 0) - (ty / len) * k * w)} ${f(at(t, 1) + (tx / len) * k * w)}`
+// stacked bands: `lines` parallel lines that follow one route with rounded turns, the way a ribbon of
+// traces runs through the gaps of a board. The route is drawn as a centreline (straight runs, quadratic
+// corners of radius r), then every line is that centreline pushed sideways along its normal.
+export function band(route: P[], r: number, lines: number, gap: number) {
+  const pts: P[] = []
+  const push = (p: P) => pts.push(p)
+  const lerp = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+  const unit = (a: P, b: P): P => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l] }
+  let from = route[0]
+  for (let i = 1; i < route.length; i++) {
+    const v = route[i]
+    const last = i === route.length - 1
+    const dIn = unit(route[i - 1], v)
+    const a: P = last ? v : [v[0] - dIn[0] * r, v[1] - dIn[1] * r]
+    const run = Math.hypot(a[0] - from[0], a[1] - from[1])
+    const n = Math.max(1, Math.ceil(run / 4))
+    for (let k = 0; k < n; k++) push(lerp(from, a, k / n))
+    if (last) { push(v); break }
+    const dOut = unit(v, route[i + 1])
+    const b: P = [v[0] + dOut[0] * r, v[1] + dOut[1] * r]
+    for (let k = 0; k < 24; k++) {
+      const t = k / 24
+      push([(1 - t) ** 2 * a[0] + 2 * (1 - t) * t * v[0] + t * t * b[0], (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * v[1] + t * t * b[1]])
     }
+    from = b
   }
-  return d
-}
-
-/* ---------- extruded shapes ---------- */
-
-// the outline of a shape centred on (cx, cy), for the stacked-line blocks
-type Outline = (cx: number, cy: number) => string
-export const SHAPES = {
-  // flat ellipse: a cylinder once stacked
-  disc: (rx: number, ry: number): Outline => (cx, cy) =>
-    `M${f(cx - rx)} ${f(cy)}A${rx} ${ry} 0 1 0 ${f(cx + rx)} ${f(cy)}A${rx} ${ry} 0 1 0 ${f(cx - rx)} ${f(cy)}Z`,
-  // ring: an ellipse with a hole, filled even-odd
-  ring: (rx: number, ry: number, t: number): Outline => (cx, cy) =>
-    SHAPES.disc(rx, ry)(cx, cy) + SHAPES.disc(rx * t, ry * t)(cx, cy),
-}
-
-// stack an outline: the same shape repeated a little higher each time, the top one solid
-export function extrude(shape: Outline, cx: number, cy: number, layers: number, gap = 3) {
-  let lines = ''
-  for (let k = 0; k < layers - 1; k++) lines += shape(cx, cy - k * gap)
-  return { lines, top: shape(cx, cy - (layers - 1) * gap) }
+  let out = ''
+  for (let j = 0; j < lines; j++) {
+    const off = (j - (lines - 1) / 2) * gap
+    let p = ''
+    for (let i = 0; i < pts.length; i++) {
+      const [ax, ay] = pts[Math.max(0, i - 1)]
+      const [bx, by] = pts[Math.min(pts.length - 1, i + 1)]
+      const l = Math.hypot(bx - ax, by - ay) || 1
+      const x = pts[i][0] - ((by - ay) / l) * off
+      const y = pts[i][1] + ((bx - ax) / l) * off
+      p += `${i ? 'L' : 'M'}${f(x)} ${f(y)}`
+    }
+    out += `<path d="${p}"/>`
+  }
+  return out
 }
