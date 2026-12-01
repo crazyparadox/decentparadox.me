@@ -117,6 +117,9 @@ const sealSvg = morph
 
 <div class={`idc idc--${skin}`} data-idc>
   <div class="idc__stage">
+    {/* the card's shadow on the wall. Taped only at the bottom, the card leans forward from the top, so its
+      shadow falls lower and softer under the lifted top and tightens to nothing at the taped edge */}
+    <div class="idc__wall-shadow" aria-hidden="true"></div>
     <div class="idc__tilt">
       <article class="idc__face" aria-label={`Identity card ${holder.doc}. Name: Sasank Reddy. Role: design engineer. Affiliation: Flam. Lives in Bengaluru, India. Issued ${issued}, expires ${expires}. The QR code opens decentparadox.me.`}>
         {!morph && (['base', 'tint'] as const).map((copy) => (
@@ -306,6 +309,10 @@ const sealSvg = morph
         </svg>
         <div class="idc__grain"></div>
       </article>
+      {/* masking tape across the two bottom corners, as if the card were stuck to the wall. A photo of a torn
+        strip (generated, then cut out), outside the face so the card's rounded clip doesn't trim it */}
+      <img class="idc__tape idc__tape--l" src="/static/images/id/tape.webp" alt="" aria-hidden="true" width="420" height="125" />
+      <img class="idc__tape idc__tape--r" src="/static/images/id/tape.webp" alt="" aria-hidden="true" width="420" height="125" />
     </div>
   </div>
 </div>
@@ -317,8 +324,24 @@ const sealSvg = morph
   @property --my { syntax: '<number>'; inherits: true; initial-value: 0.5; }
 
   .idc { --mx: 0.5; --my: 0.5; --rx: 0deg; --ry: 0deg; --lit: 0; width: 100%; max-width: 396px; }
-  .idc__stage { width: 100%; perspective: 1400px; container-type: inline-size; }
-  .idc__tilt { position: relative; aspect-ratio: 856 / 540; transform: rotateX(var(--rx)) rotateY(var(--ry)); }
+  .idc__stage { position: relative; width: 100%; perspective: 1400px; container-type: inline-size; }
+  /* the lean: taped at the bottom, the top tips forward off the wall, pivoting on the bottom edge. Hover
+     pushes it back flat against the wall (--lit eases 0 to 1 while the pointer is over the card) */
+  .idc__tilt { --lean: calc(-9deg * (1 - var(--lit))); position: relative; aspect-ratio: 856 / 540; transform-origin: 50% 100%; transform: rotateX(calc(var(--lean) + var(--rx))) rotateY(var(--ry)); }
+  .idc__wall-shadow {
+    position: absolute; left: -2%; right: -2%; top: 9%; bottom: 6%; border-radius: 4.4cqw; pointer-events: none;
+    background: rgba(45, 35, 20, 0.3); filter: blur(12px); opacity: calc(1 - var(--lit) * 0.75);
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.5) 45%, transparent 90%);
+    mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.5) 45%, transparent 90%);
+  }
+  .dp-root[data-theme='dark'] .idc__wall-shadow { background: rgba(0, 0, 0, 0.6); }
+
+  .idc__tape {
+    position: absolute; z-index: 2; width: 24%; height: auto; pointer-events: none; user-select: none;
+    opacity: 0.94; filter: drop-shadow(0 1px 1.2px rgba(40, 30, 10, 0.22)) drop-shadow(0 3px 6px rgba(40, 30, 10, 0.12));
+  }
+  .idc__tape--l { left: -7%; bottom: 2%; transform: rotate(42deg); }
+  .idc__tape--r { right: -7%; bottom: 3%; transform: rotate(-38deg) scaleX(-1); }
 
   .idc__face {
     position: absolute; inset: 0; overflow: hidden; isolation: isolate; border-radius: 4.4cqw;
@@ -332,11 +355,10 @@ const sealSvg = morph
       inset 0 0 0 1px rgba(255, 255, 255, 0.7),
       inset 0 1px 0 rgba(255, 255, 255, 0.9),
       inset 0 -1px 0 rgba(60, 80, 130, 0.18),
-      0 1px 1px rgba(20, 30, 60, 0.08),
-      0 18px 30px -14px rgba(30, 40, 90, 0.35),
-      0 40px 70px -30px rgba(40, 60, 130, 0.45);
+      0 0 0 0.5px rgba(40, 30, 15, 0.12),
+      0 1px 1.5px rgba(40, 30, 15, 0.16);
   }
-  .dp-root[data-theme='dark'] .idc__face { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 18px 30px -14px rgba(0, 0, 0, 0.6), 0 40px 70px -30px rgba(0, 0, 0, 0.7); }
+  .dp-root[data-theme='dark'] .idc__face { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 1px 1.5px rgba(0, 0, 0, 0.5); }
 
   .idc__art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .idc__pat { position: absolute; inset: 0; pointer-events: none; }
