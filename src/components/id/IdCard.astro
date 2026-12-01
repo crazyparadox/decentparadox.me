@@ -2,8 +2,9 @@
 // The about section's ID card: one holographic identity card, drawn with the security features a real one
 // carries. Portrait, numbered fields with microprint baselines, signature, contact chip, a changeable laser
 // image (ghost portrait one way, expiry year the other), a hologram seal, a diffractive stripe, a QR code to
-// this site, the card number laser-perforated, an embossed seal, security fibres, a pattern that only shows
-// under the light, and a TD1 machine readable zone, all over guilloche, microtext, twisting ribbons and a stacked ring.
+// this site, the card number laser-perforated, the logo embossed, security fibres, a pattern that only shows
+// under the light, a latent "SR" that reads only at a tilt, moiré behind the portrait, microtext round the
+// seal and the ring, nano text behind the machine readable zone, a weave and a dot screen in the stock, and a TD1 machine readable zone, all over guilloche, microtext, twisting ribbons and a stacked ring.
 // The foil, glare and hidden pattern follow the pointer and the card tilts towards it; with nothing over
 // it the light drifts and the card holds still. Fixed in place for reduced motion.
 // Art helpers: ./card-art.ts. Everything is drawn in one 856 x 540 space (ID-1 size, ten units a millimetre).
@@ -22,7 +23,6 @@ const zone = mrz({ ...holder, expiry: expiryMrz })
 const rosettes = [0, 0.11, 0.22].map((t, i) => rosette(600, 214, 118, 9, 26 + i * 6, t))
 const smallRosette = rosette(470, 400, 46, 4, 12, 0, 700)
 const band = waves(0, W, 404, 16, 2.6, 9, 54)
-// stacked-line shapes, each a different solid: cylinder, prism, sparkle, arch, hex prism, ring
 // iridescent ribbons that twist across the corners
 const ribbons = [
   ribbon([420, 46], [520, -30], [600, 110], [760, 18], 14, 34, 1.5),
@@ -34,6 +34,14 @@ const bigRing = extrude(SHAPES.ring(150, 78, 0.62), 690, 360, 16, 2.2)
 const chevron = Array.from({ length: 10 }, (_, i) => `M${296 + i * 5} 26L${528 + i * 5} 212L${296 + i * 5} 430`).join('')
 const threads = fibres(46, 7)
 const holes = perforation(holder.doc.slice(-4), 3.6)
+
+// hidden details: things you only find by zooming in or tilting
+// moiré: two sets of fine rings behind the portrait; one slides with the light, so the fringes move
+const moire = Array.from({ length: 26 }, (_, i) => 5 + i * 3.1)
+// the ring carries its own line of microtext round its top edge
+const ringText = SHAPES.disc(150, 78)(690, 360 - 15 * 2.2)
+// nano text: rows of type too small to read without zooming, behind the machine readable zone
+const nano = 'DECENTPARADOX · SASANK REDDY · BENGALURU · DESIGN ENGINEER · '.repeat(8)
 
 // the holder's details, numbered the way a data page numbers them; each value sits on a line of microprint
 const fields = [
@@ -61,7 +69,7 @@ const sealSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 10
 // the diffractive stripe: a column of small marks between wavy rails
 const stripeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 440" preserveAspectRatio="none"><rect width="30" height="440" fill="#000" fill-opacity="0.38"/><path d="M0.6 0V440M29.4 0V440" stroke="#000" stroke-width="1.2"/><g fill="none" stroke="#000" stroke-width="1.1">${Array.from({ length: 9 }, (_, i) => `<path d="M${2 + i * 3.25} 0${Array.from({ length: 45 }, (_, k) => `Q${2 + i * 3.25 + (k % 2 ? 1.4 : -1.4)} ${k * 10 + 5} ${2 + i * 3.25} ${k * 10 + 10}`).join('')}"/>`).join('')}</g>${Array.from({ length: 22 }, (_, i) => `<path d="M15 ${8 + i * 20}l7 6-7 6-7-6Z" fill="#000"/>`).join('')}</svg>`
 // what shows under the light: the mark and the site's name, in fluorescent ink
-const uvSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="120" viewBox="0 0 180 120"><path d="${STAR}" transform="translate(34 40) scale(1.6)" fill="#13d18a"/><path d="${STAR}" transform="translate(130 82) scale(1.2)" fill="#ff3fb4"/><circle cx="150" cy="30" r="9" fill="none" stroke="#13d18a" stroke-width="2"/><text x="84" y="28" font-family="monospace" font-size="8" fill="#ff3fb4" transform="rotate(-12 84 28)">DECENTPARADOX</text><text x="6" y="104" font-family="monospace" font-size="8" fill="#13d18a" transform="rotate(-12 6 104)">SASANK REDDY</text></svg>`
+const uvSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="120" viewBox="0 0 180 120"><path d="${STAR}" transform="translate(34 40) scale(1.6)" fill="#13d18a"/><path d="${STAR}" transform="translate(130 82) scale(1.2)" fill="#ff3fb4"/><circle cx="150" cy="30" r="9" fill="none" stroke="#13d18a" stroke-width="2"/><text x="84" y="28" font-family="monospace" font-size="8" fill="#ff3fb4" transform="rotate(-12 84 28)">DECENTPARADOX</text><text x="6" y="104" font-family="monospace" font-size="8" fill="#13d18a" transform="rotate(-12 6 104)">SASANK REDDY</text><text x="70" y="64" font-family="monospace" font-size="6" fill="#ff3fb4" transform="rotate(-12 70 64)">12.97N 77.59E</text><text x="24" y="70" font-family="monospace" font-size="5" fill="#13d18a" transform="rotate(-12 24 70)">you found it :)</text></svg>`
 ---
 
 <div class="idc" data-idc>
@@ -80,6 +88,17 @@ const uvSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="120" 
             <filter id="idc-ghost"><feColorMatrix type="matrix" values="0 0 0 0 0.16  0 0 0 0 0.42  0 0 0 0 0.52  0 0 0 0.5 0" /></filter>
             <filter id="idc-qr" x="0" y="0" width="1" height="1"><feFlood flood-color="#10242c" /><feComposite in2="SourceAlpha" operator="in" /></filter>
             <path id="idc-edge" d={edge(11, 24)} />
+            <path id="idc-ring-text" d={ringText} />
+            <path id="idc-seal-text" d="M286 327A49 49 0 1 1 285.9 327" />
+            {/* polycarbonate texture: a fine cross-hatch laid into the whole card */}
+            <pattern id="idc-weave" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V5M0 0H5" stroke="#ffffff" stroke-width="0.45" /></pattern>
+            {/* halftone dot screen, fading out from two corners */}
+            <pattern id="idc-dots" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="2.5" cy="2.5" r="0.75" fill="#4a5fc4" /></pattern>
+            <radialGradient id="idc-corner-a" cx="0" cy="0" r="0.5"><stop offset="0" stop-color="#fff" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></radialGradient>
+            <radialGradient id="idc-corner-b" cx="1" cy="1" r="0.45"><stop offset="0" stop-color="#fff" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></radialGradient>
+            <mask id="idc-corners"><rect width={W} height={H} fill="url(#idc-corner-a)" /><rect width={W} height={H} fill="url(#idc-corner-b)" /></mask>
+            {/* latent image: lines at right angles to the card's, so the letters only read when the card tilts */}
+            <pattern id="idc-latent" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(90)"><path d="M0 0V3" stroke="#1f5266" stroke-width="1.6" /></pattern>
           </defs>
 
           {/* card stock: halo, guilloche, wave band, chevron, the stacked ring, twisting ribbons */}
@@ -90,9 +109,28 @@ const uvSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="120" 
           <g transform="rotate(-14 690 340)">
             <path class="idc__shift" d={bigRing.lines} fill="none" stroke="#7b8cf0" stroke-width="0.8" opacity="0.6" />
             <path d={bigRing.top} fill="url(#idc-hatch-peri)" fill-rule="evenodd" stroke="#6f80ec" stroke-width="1.3" opacity="0.85" />
+            <text class="idc-t idc-t--micro" font-size="3.6" fill="#4b5fd0" opacity="0.8" dy="-1.5"><textPath href="#idc-ring-text">{'SASANK REDDY ✦ BENGALURU ✦ IND ✦ '.repeat(12)}</textPath></text>
           </g>
           <g class="idc__shift idc__shift--b" fill="none" stroke="url(#idc-ribbon)" stroke-width="1" opacity="1">
             {ribbons.map((d) => <path d={d} />)}
+          </g>
+
+          {/* texture: weave over everything, dot screen in two corners */}
+          <rect width={W} height={H} fill="url(#idc-weave)" opacity="0.35" />
+          <rect width={W} height={H} fill="url(#idc-dots)" mask="url(#idc-corners)" opacity="0.22" />
+
+          {/* moiré behind the portrait */}
+          <g fill="none" stroke="#5a6fd0" stroke-width="0.45" opacity="0.22">
+            {moire.map((r) => <circle cx="188" cy="214" r={r} />)}
+            <g class="idc__moire">{moire.map((r) => <circle cx="188" cy="214" r={r} />)}</g>
+          </g>
+
+          {/* latent image: "SR", hidden in the lines until the card tips up or down */}
+          <text class="idc-t idc-t--mono idc__latent" x="640" y="432" font-size="72" font-weight="700" fill="url(#idc-latent)">SR</text>
+
+          {/* nano text behind the machine readable zone */}
+          <g class="idc-t idc-t--micro" font-size="2.1" fill="#2f6f86" opacity="0.28">
+            {Array.from({ length: 22 }, (_, i) => <text x={i % 2 ? -14 : 0} y={446 + i * 4.2}>{nano}</text>)}
           </g>
 
           {/* security fibres in the stock */}
@@ -110,18 +148,13 @@ const uvSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="120" 
           <image href="/static/images/id/portrait.webp" x="72" y="44" width="232" height="370" preserveAspectRatio="xMidYMid meet" />
 
           {/* the card number, laser-perforated down the side of the portrait: dark holes with a lit rim */}
-          <g transform="translate(334 62) rotate(90)">
+          <g transform="translate(324 150) rotate(90)">
             {holes.map((h) => (<><circle cx={h.x} cy={h.y} r="1.25" fill="#ffffff" opacity="0.9" transform="translate(0.5 0.5)" /><circle cx={h.x} cy={h.y} r="1.15" fill="#25424c" opacity="0.75" /></>))}
           </g>
 
-          {/* header: emblem, title, the iris-printed rule, type and number */}
-          <g transform="translate(355 66)">
-            <circle r="16" fill="none" stroke="#4b63c8" stroke-width="1.2" />
-            <circle r="13" fill="none" stroke="#4b63c8" stroke-width="0.5" stroke-dasharray="1 1.2" />
-            <g transform="translate(-10.5 -8.2) scale(0.0196)" fill="#4b63c8" set:html={markPaths} />
-          </g>
-          <text class="idc-t idc-t--pixel" x="380" y="80" font-size="31" fill="#4b63c8">IDENTITY CARD</text>
-          <text class="idc-t idc-t--mono" x="381" y="95" font-size="8" fill="#3f7a92" letter-spacing="2">DECENTPARADOX.ME · CARTE D'IDENTITÉ · ID</text>
+          {/* header: title, the iris-printed rule, type and number */}
+                    <text class="idc-t idc-t--pixel" x="338" y="80" font-size="31" fill="#4b63c8">IDENTITY CARD</text>
+          <text class="idc-t idc-t--mono" x="339" y="95" font-size="8" fill="#3f7a92" letter-spacing="2">DECENTPARADOX.ME · CARTE D'IDENTITÉ · ID</text>
           <rect x="339" y="101" width="250" height="2.2" fill="url(#idc-iris)" />
           <text class="idc-t idc-t--mono" x="812" y="54" font-size="7.5" fill="#3a6f8b" text-anchor="end" letter-spacing="1.4">TYPE ID · CODE IND</text>
           <text class="idc-t idc-t--mono" x="812" y="72" font-size="13" fill="#56809a" text-anchor="end" letter-spacing="1">No. {holder.doc}</text>
@@ -145,20 +178,19 @@ const uvSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="120" 
             ))}
           </g>
 
-          {/* a raised round seal: a lit edge above and a shadow below the same shapes */}
-          <g transform="translate(548 392)">
-            {[{ dx: -0.9, fill: '#ffffff', o: 0.95 }, { dx: 0.9, fill: '#3b5a72', o: 0.4 }, { dx: 0, fill: '#d9e8f3', o: 1 }].map((l) => (
-              <g transform={`translate(${l.dx} ${l.dx})`} fill={l.fill} opacity={l.o}>
-                <path d="M0 -24A24 24 0 1 1 0 24A24 24 0 1 1 0 -24ZM0 -20A20 20 0 1 0 0 20A20 20 0 1 0 0 -20Z" fill-rule="evenodd" />
-                {Array.from({ length: 24 }, (_, i) => <circle cx={16 * Math.cos((i * Math.PI) / 12)} cy={16 * Math.sin((i * Math.PI) / 12)} r="1" />)}
-                <path d={STAR} transform="scale(0.8)" />
-              </g>
-            ))}
+          {/* the logo, embossed: a lit edge above and a shadow below the same shape, pressed into the stock */}
+          <g transform="translate(506 362) scale(0.064)">
+            <g transform="translate(-26 -26)" fill="#ffffff" opacity="0.95" set:html={markPaths} />
+            <g transform="translate(26 26)" fill="#3b5a72" opacity="0.42" set:html={markPaths} />
+            <g fill="#d6e6f1" set:html={markPaths} />
           </g>
           <g fill="none" stroke="#2b8c93" stroke-width="0.4" opacity="0.35"><path d={smallRosette} /></g>
 
-          {/* contact chip and the contactless sign */}
+          <text class="idc-t idc-t--micro" font-size="3.4" fill="#3a6f8b" opacity="0.8"><textPath href="#idc-seal-text">{'GENUINE ✦ DECENTPARADOX ✦ '.repeat(6)}</textPath></text>
+
+          {/* contact chip and the contactless sign; the centre pad carries engraved initials */}
           <g transform="translate(652 112)" set:html={chip(78, 60)} />
+          <text class="idc-t idc-t--micro" x="691" y="144" font-size="5" fill="#8a6a24" opacity="0.75" text-anchor="middle">SR</text>
           <g transform="translate(746 124)" fill="none" stroke="#3a6f8b" stroke-width="2" stroke-linecap="round" opacity="0.8">
             {[6, 12, 18, 24].map((r) => <path d={`M${r * 0.55} ${18 - r * 0.85}A${r} ${r} 0 0 1 ${r * 0.55} ${18 + r * 0.85}`} />)}
           </g>
@@ -235,6 +267,11 @@ const uvSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="120" 
   .idc__cli-a { opacity: clamp(0, calc(1.6 - var(--mx) * 2), 0.85); }
   .idc__cli-b { opacity: clamp(0, calc(var(--mx) * 2 - 0.6), 0.75); }
 
+  /* moiré: the second set of rings drifts with the light */
+  .idc__moire { transform: translate(calc((var(--mx) - 0.5) * 10px), calc((var(--my) - 0.5) * 6px)); }
+  /* latent image: shows only when the light is near the top or bottom edge */
+  .idc__latent { opacity: clamp(0, calc((max(var(--my) - 0.5, 0.5 - var(--my)) - 0.06) * 4), 1); }
+
   /* foil: a rainbow band seen through a fine diffraction grating; it slides with the light */
   .idc__foil, .idc__stripe {
     position: absolute; inset: 0; pointer-events: none;
@@ -262,7 +299,7 @@ const uvSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="120" 
 
   /* the hologram seal over the portrait's corner: a full spectrum that turns as the card tilts */
   .idc__seal {
-    position: absolute; left: calc(254 / 856 * 100%); top: calc(330 / 540 * 100%); width: calc(92 / 856 * 100%); aspect-ratio: 1;
+    position: absolute; left: calc(240 / 856 * 100%); top: calc(330 / 540 * 100%); width: calc(92 / 856 * 100%); aspect-ratio: 1;
     background: conic-gradient(from calc(var(--mx) * 360deg + var(--my) * 120deg), #ff6fb5, #ffd166, #6dffb3, #5ec8ff, #a77bff, #ff6fb5);
     -webkit-mask: var(--mask) center / contain no-repeat; mask: var(--mask) center / contain no-repeat;
     opacity: calc(0.75 + var(--lit) * 0.25); filter: saturate(1.15) brightness(1.02) drop-shadow(0 0 0.6px rgba(255, 255, 255, 0.9));
