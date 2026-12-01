@@ -1,0 +1,89 @@
+---
+// The rest of the hero's role line: the song on Spotify now (or the last one played) and the last film
+// logged on Letterboxd, as words with notes, like "Flam" before them. Hover, focus or tap a title and its
+// cover or poster opens above it. Fetched in the browser (Spotify through /api/spotify, Letterboxd's RSS
+// via rss2json), so they are current without a rebuild. A feed that fails leaves its half out; with
+// both gone, or no script, the line ends at "Flam."
+---
+
+<span class="dp-lately" data-lately hidden>
+  <span data-lately-song hidden>
+    <span data-lately-verb>last played</span>
+    <span class="dp-tip"><a class="dp-tip__word" target="_blank" rel="noopener noreferrer" aria-describedby="tip-lately-song" data-title></a><span class="dp-tip__note" id="tip-lately-song" role="tooltip"><img alt="" loading="lazy" decoding="async" /><span class="dp-tip__text" data-note></span></span></span></span><span data-lately-join hidden>, and </span><span data-lately-film hidden>
+    <span data-lately-film-verb>last watched</span>
+    <span class="dp-tip"><a class="dp-tip__word" target="_blank" rel="noopener noreferrer" aria-describedby="tip-lately-film" data-title></a><span class="dp-tip__note" id="tip-lately-film" role="tooltip"><img alt="" loading="lazy" decoding="async" /><span class="dp-tip__text" data-note></span></span></span></span>.
+</span>
+
+<script is:inline data-astro-rerun>
+  ;(() => {
+    const line = document.querySelector('[data-lately]')
+    if (!line) return
+    const song = line.querySelector('[data-lately-song]')
+    const film = line.querySelector('[data-lately-film]')
+    const join = line.querySelector('[data-lately-join]')
+    // a title can start or end a line, so its note is nudged sideways to stay on screen
+    line.querySelectorAll('.dp-tip').forEach((tip) => {
+      const note = tip.querySelector('.dp-tip__note')
+      const place = () => {
+        note.style.setProperty('--nudge', '0px')
+        const r = note.getBoundingClientRect()
+        const room = 12
+        const shift = r.left < room ? room - r.left : r.right > innerWidth - room ? innerWidth - room - r.right : 0
+        note.style.setProperty('--nudge', `${Math.round(shift)}px`)
+      }
+      tip.addEventListener('pointerenter', place)
+      tip.addEventListener('focusin', place)
+    })
+    let pending = 2
+    const settle = () => {
+      if (--pending) return
+      // say it as a sentence: "Currently listening to X, and last watched Y."
+      const verbs = [song, film].filter((part) => !part.hidden)
+      if (!verbs.length) return
+      const first = verbs[0].querySelector('[data-lately-verb], [data-lately-film-verb]')
+      first.textContent = first.textContent.charAt(0).toUpperCase() + first.textContent.slice(1)
+      join.hidden = verbs.length < 2
+      line.hidden = false
+    }
+    const fill = (part, { title, note, art, href }) => {
+      const word = part.querySelector('[data-title]')
+      word.textContent = title
+      if (href) word.href = href
+      else word.removeAttribute('href')
+      part.querySelector('[data-note]').textContent = note
+      const img = part.querySelector('img')
+      if (art) { img.src = art; img.alt = title } else img.remove()
+      part.hidden = false
+    }
+    fetch('/api/spotify')
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then(({ track }) => {
+        if (!track) return
+        song.querySelector('[data-lately-verb]').textContent = track.playing ? 'listening to' : 'last played'
+        fill(song, { title: track.name, note: track.artist, art: track.art, href: track.url })
+      })
+      .catch(() => {})
+      .finally(settle)
+    fetch('https://api.rss2json.com/v1/api.json?rss_url=https%3A%2F%2Fletterboxd.com%2Fdecentparadox%2Frss')
+      .then((r) => r.json())
+      .then((data) => {
+        const item = data && data.status === 'ok' && data.items && data.items[0]
+        if (!item) return
+        const m = item.title.match(/^(.+?), (\d{4})(?: - (.+))?$/)
+        fill(film, {
+          title: m ? m[1] : item.title,
+          note: m ? [m[2], m[3]].filter(Boolean).join(' · ') : '',
+          // the feed's thumbnail field is often empty; the poster is always in the entry's HTML
+          art: item.thumbnail || ((item.description || item.content || '').match(/<img[^>]+src="([^"]+)"/) || [])[1] || '',
+          href: item.link,
+        })
+      })
+      .catch(() => {})
+      .finally(settle)
+  })()
+</script>
+
+<style is:global>
+  .dp-lately .dp-tip__note { margin-left: var(--nudge, 0px); }
+  .dp-lately .dp-tip__note::after { margin-left: calc(-6px - var(--nudge, 0px)); }
+</style>

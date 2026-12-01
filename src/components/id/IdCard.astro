@@ -1,0 +1,522 @@
+---
+// The about section's ID card: one holographic identity card. One pattern carries the stock: ribbons of
+// stacked lines that run through the gaps between the content (drawn for this layout, so they never cross
+// the data), with a tinted copy that fades in round the pointer. Over it: portrait, numbered fields in English
+// and Telugu with microprint baselines, signature, contact chip, a changeable laser image (ghost portrait one
+// way, expiry year the other), a hologram seal, a QR code to this site, the card number laser-perforated, the
+// logo embossed, security fibres, a void strip, microtext round the edge and the seal, and a linen texture.
+// The card is taped to the wall at its bottom corners and leans forward from the top; hover presses it flat.
+// The foil and glare follow the pointer; with nothing over it the light drifts. Fixed in place for reduced
+// motion.
+// Art helpers: ./card-art.ts. Everything is drawn in one 856 x 540 space (ID-1 size, ten units a millimetre).
+import { H, W, band, chip, fibres, markPaths, perforation, rosette } from './card-art'
+import { halftoneRows, spark, spikyStar } from './card-morph'
+import { CREST_D, CREST_TRANSFORM } from './crest-art'
+import { LATTICE_D, LATTICE_TRANSFORM } from './lattice-art'
+
+// two skins share the layout and the data. holo: pale holographic stock with ribbons of stacked lines.
+// morph: a black card, a blue halftone sky with a tribal crest cut out of it, acid-green tribal thorns, pinwheel
+// sparks and a spiky star seal, with the data set in black bordered cells. Art helpers: ./card-morph.ts.
+const { skin = 'holo' } = Astro.props as { skin?: 'holo' | 'morph' }
+const morph = skin === 'morph'
+import qrRaw from '../../../public/static/images/id/qr.svg?raw'
+import signRaw from '../../../public/static/images/id/signature.svg?raw'
+
+// the QR and signature are drawn inline, in their ink, rather than as <image> + colour filter: a filtered
+// external image is re-rasterised on every frame of the tilt and flickers
+const inner = (raw: string, ink: string) => raw.replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, '').replaceAll('fill="#000"', `fill="${ink}"`)
+const viewBox = (raw: string) => raw.match(/viewBox="([^"]+)"/)![1]
+const qrInk = inner(qrRaw, '#10242c')
+const signInk = inner(signRaw, '#1b2f86')
+
+// the pattern: one ribbon runs up from the bottom edge, under the details, up the gutter between the columns,
+// across the top and down the left edge; a second comes in from the right between the dates and the QR and
+// drops to the bottom. Both end only at the card's edges. Drawn twice: a base copy, and a tint copy in
+// shifted inks that fades in round the pointer.
+const ribbons =
+  band([[360, 580], [360, 502], [619, 502], [619, 21], [21, 21], [21, 580]], 40, 6, 6.5) +
+  band([[900, 386], [702, 386], [702, 580]], 40, 6, 6.5)
+// morph: the halftone sky (a mask of dot rows in the site blue; a UV violet copy shows round the pointer),
+// the crest cut out of it (./crest-art.ts), sparks, and soft clearings behind the data
+const dots = morph ? halftoneRows(7.5, 3.4, 330) : []
+const HT_INK = { base: '#1f3bff', tint: '#7a4dff' }
+const sparks = morph ? [[619, 128], [619, 196], [619, 264], [619, 332], [619, 400], [24, 24], [832, 520], [22, 520], [600, 520]].map(([x, y], i) => spark(x, y, i < 5 ? 7 : 9)).join('') : ''
+// soft clearings behind the content: the art fades out towards the data instead of being boxed off
+const VEILS = [
+  { cx: 190, cy: 300, rx: 168, ry: 210 }, // portrait
+  { cx: 462, cy: 318, rx: 214, ry: 196 }, // details and authority
+  { cx: 738, cy: 322, rx: 122, ry: 150 }, // dates and laser image
+]
+const INKS = {
+  base: ['#6f80ec', '#3fbfae', '#e07fb6', '#6f80ec'],
+  tint: ['#ff8f6b', '#36e08f', '#9a6bff', '#ff8f6b'],
+}
+
+const holder = { surname: 'REDDY', given: 'SASANK', doc: 'DPRDX0001', nation: 'IND' }
+
+// the header type, reused as a knockout: the halftone stops a few units short of these letters
+const HEADER = [
+  { cls: 'idc-t idc-t--pixel', x: 338, y: 80, size: 31, anchor: 'start', text: 'IDENTITY CARD', ls: 0.5 },
+  { cls: 'idc-t idc-t--mono', x: 339, y: 95, size: 8, anchor: 'start', text: 'DECENTPARADOX.ME · గుర్తింపు కార్డు · ID', ls: 2 },
+  { cls: 'idc-t idc-t--mono', x: 812, y: 54, size: 7.5, anchor: 'end', text: 'TYPE ID · CODE IND', ls: 1.4 },
+  { cls: 'idc-t idc-t--mono', x: 812, y: 72, size: 13, anchor: 'end', text: `No. ${holder.doc}`, ls: 1 },
+]
+
+// issued the day the site was built, good for ten years, like a real one
+const built = new Date()
+const two = (n: number) => String(n).padStart(2, '0')
+const issued = `${two(built.getDate())}.${two(built.getMonth() + 1)}.${built.getFullYear()}`
+const expires = `${two(built.getDate())}.${two(built.getMonth() + 1)}.${built.getFullYear() + 10}`
+
+const smallRosette = rosette(470, 456, 46, 4, 12, 0, 700)
+const threads = fibres(46, 7)
+const holes = perforation(holder.doc.slice(-4), 3.6)
+
+// UV ink: printing that is invisible in daylight and shows faintly under a UV lamp, only round the
+// pointer (see .idc__uv). One feature, the way a real card has one: a guilloche field of two families of
+// fine waves crossing out of phase (they knit into a chain of lenses).
+const uvWaves = (phase: number) => {
+  const hp = 38, a = 4.6 // half period and amplitude
+  let d = ''
+  for (let y = 14, i = 0; y < H; y += 11, i++) {
+    const x0 = -2 * hp + ((phase + i * 9) % (2 * hp))
+    d += `M${x0} ${y}Q${x0 + hp / 2} ${y - 2 * a} ${x0 + hp} ${y}`
+    for (let x = x0 + 2 * hp; x <= W + 2 * hp; x += hp) d += `T${x} ${y}`
+  }
+  return d
+}
+const uvWaveA = uvWaves(0)
+const uvWaveB = uvWaves(38)
+
+
+// the holder's details, numbered the way a data page numbers them; each value sits on a line of microprint
+const fields = [
+  { n: '1', label: 'NAME', te: 'పేరు', value: 'SASANK REDDY', y: 136 },
+  { n: '2', label: 'ROLE', te: 'హోదా', value: 'DESIGN ENGINEER', y: 214 },
+  { n: '3', label: 'AFFILIATION', te: 'సంస్థ', value: 'FLAM', y: 292 },
+  { n: '4', label: 'RESIDENCE', te: 'నివాసం', value: 'BENGALURU', y: 370 },
+]
+const side = [
+  { n: '6', label: 'NATIONALITY', te: 'జాతీయత', value: 'IND', x: 652, y: 226 },
+  { n: '8', label: 'ISSUED', te: 'జారీ', value: issued, x: 652, y: 282 },
+  { n: '9', label: 'EXPIRES', te: 'గడువు', value: expires, x: 652, y: 338 },
+]
+const microLine = 'SASANKREDDY·DECENTPARADOX·'.repeat(6)
+
+// microtext: one line of tiny type running all the way round, just inside the edge
+const micro = 'SASANK REDDY ✦ DECENTPARADOX.ME ✦ DESIGN ENGINEER ✦ '.repeat(14)
+const edge = (i: number, r: number) => `M${i + r} ${i}H${W - i - r}A${r} ${r} 0 0 1 ${W - i} ${i + r}V${H - i - r}A${r} ${r} 0 0 1 ${W - i - r} ${H - i}H${i + r}A${r} ${r} 0 0 1 ${i} ${H - i - r}V${i + r}A${r} ${r} 0 0 1 ${i + r} ${i}Z`
+
+// the hologram seal's shape, as a mask
+// a four-point star, the neutral figure used wherever the card needs a small motif
+const STAR = 'M0 -12Q1.6 -1.6 12 0Q1.6 1.6 0 12Q-1.6 1.6 -12 0Q-1.6 -1.6 0 -12Z'
+const svgUrl = (s: string) => `url("data:image/svg+xml;utf8,${encodeURIComponent(s)}")`
+const sealSvg = morph
+  ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100"><path d="${spikyStar(8, 48, 11, 30)}" fill="none" stroke="#000" stroke-width="3.2" stroke-linejoin="miter"/><path d="${spikyStar(8, 36, 9, 22)}" fill="none" stroke="#000" stroke-width="1"/><path d="${STAR}" transform="scale(0.9)" fill="#000"/></svg>`
+  : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100"><g fill="none" stroke="#000"><circle r="47" stroke-width="3"/><circle r="41" stroke-width="0.8"/>${Array.from({ length: 36 }, (_, i) => `<path d="M0 -41V-47" stroke-width="1.2" transform="rotate(${i * 10})"/>`).join('')}<path d="${rosette(0, 0, 22, 3, 8, 0, 500)}" stroke-width="0.6"/></g><path d="${STAR}" transform="scale(1.1)" fill="#000"/></svg>`
+---
+
+<div class={`idc idc--${skin}`} data-idc>
+  <div class="idc__stage">
+    {/* the card's shadow on the wall: taped only at the bottom, the card leans forward from the top, so its
+      shadow falls away under the lifted top and tightens to nothing at the taped edge */}
+    <div class="idc__wall-shadow" aria-hidden="true"></div>
+    <div class="idc__tilt">
+      <article class="idc__face" aria-label={`Identity card ${holder.doc}. Name: Sasank Reddy. Role: design engineer. Affiliation: Flam. Lives in Bengaluru, India. Issued ${issued}, expires ${expires}. The QR code opens decentparadox.me.`}>
+        {!morph && (['base', 'tint'] as const).map((copy) => (
+          <div class={`idc__pat idc__pat--${copy}`} aria-hidden="true">
+            <svg viewBox={`0 0 ${W} ${H}`}>
+              <defs>
+                <linearGradient id={`idc-pat-${copy}`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2={W} y2={H}>
+                  {INKS[copy].map((c, i) => <stop offset={i / 3} stop-color={c} />)}
+                </linearGradient>
+              </defs>
+              <g fill="none" stroke={`url(#idc-pat-${copy})`} stroke-linejoin="round" set:html={ribbons} />
+            </svg>
+          </div>
+        ))}
+        {morph && (['base', 'tint'] as const).map((copy) => (
+          <div class={`idc__pat idc__pat--${copy}`} aria-hidden="true">
+            <svg viewBox={`0 0 ${W} ${H}`}>
+              <defs>
+                {/* the same ink as the bottom lattice, mirrored: the site blue at 30% on the top edge, clear where
+                  the dot rows end (y 330); the pointer copy is UV violet on the same fade */}
+                <linearGradient id={`idc-ht-${copy}`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="330">
+                  <stop offset="0" stop-color={HT_INK[copy]} stop-opacity="0.3" />
+                  <stop offset="1" stop-color={HT_INK[copy]} stop-opacity="0" />
+                </linearGradient>
+                {dots.map((row, i) => (
+                  <pattern id={`idc-ht-${copy}-${i}`} width="7.5" height="7.5" patternUnits="userSpaceOnUse" patternTransform={`translate(${row.shift} ${row.y})`}>
+                    <circle cx="3.75" cy="3.75" r={row.r} fill="#fff" />
+                  </pattern>
+                ))}
+                <mask id={`idc-ht-mask-${copy}`} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
+                  {dots.map((row, i) => <rect x="0" y={row.y} width={W} height="7.5" fill={`url(#idc-ht-${copy}-${i})`} />)}
+                  {HEADER.map((t) => <text class={t.cls} x={t.x} y={t.y} font-size={t.size} text-anchor={t.anchor} letter-spacing={t.ls} fill="#000" stroke="#000" stroke-width="7" stroke-linejoin="round">{t.text}</text>)}
+                </mask>
+                {/* the crest, subtracted: everything shows except the crest's shape */}
+                <mask id={`idc-ht-crest-${copy}`} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
+                  <rect width={W} height={H} fill="#fff" />
+                  <path d={CREST_D} transform={CREST_TRANSFORM} fill-rule="evenodd" fill="#000" />
+                </mask>
+              </defs>
+              {/* the dot screen with the crest cut out of it: the crest reads as negative space in the dots */}
+              <g mask={`url(#idc-ht-crest-${copy})`}>
+                <rect width={W} height={H} fill={`url(#idc-ht-${copy})`} mask={`url(#idc-ht-mask-${copy})`} />
+              </g>
+              {/* under UV the bottom lattice shifts to violet too: a violet copy on the lattice's own fade, in
+                the pointer copy only, so it shows round the pointer through the blue lattice above */}
+              {copy === 'tint' && (
+                <>
+                  <linearGradient id="idc-lattice-uv" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color={HT_INK.tint} stop-opacity="0" /><stop offset="1" stop-color={HT_INK.tint} stop-opacity="0.35" /></linearGradient>
+                  <path d={LATTICE_D} transform={LATTICE_TRANSFORM} fill-rule="evenodd" fill="url(#idc-lattice-uv)" />
+                </>
+              )}
+            </svg>
+          </div>
+        ))}
+        <svg class="idc__art" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+          <defs>
+            {/* the lattice: the site blue, clear at the top to 30% at the bottom edge. The path is drawn y-up (see
+              ./lattice-art.ts), so in its own box y = 1 is the top of the card */}
+            <linearGradient id="idc-lattice" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#1f3bff" stop-opacity="0" /><stop offset="1" stop-color="#1f3bff" stop-opacity="0.3" /></linearGradient>
+            <pattern id="idc-lens" width="2.4" height="10" patternUnits="userSpaceOnUse"><path d="M0 0V10" stroke="#ffffff" stroke-width="0.9" opacity="0.7" /></pattern>
+            <linearGradient id="idc-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6e2a2" /><stop offset="0.35" stop-color="#d4ab52" /><stop offset="0.6" stop-color="#f3dc98" /><stop offset="1" stop-color="#b48a35" /></linearGradient>
+            <linearGradient id="idc-iris" x1="0" x2="1"><stop offset="0" stop-color="#ef8fbf" /><stop offset="0.35" stop-color="#f3c96b" /><stop offset="0.65" stop-color="#53d6c0" /><stop offset="1" stop-color="#7d8ef2" /></linearGradient>
+            <radialGradient id="idc-veil"><stop offset="0" style="stop-color: var(--m-ground-b); stop-opacity: 0.86" /><stop offset="0.6" style="stop-color: var(--m-ground-b); stop-opacity: 0.7" /><stop offset="1" style="stop-color: var(--m-ground-b); stop-opacity: 0" /></radialGradient>
+            {morph && <mask id="idc-knock" maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}><rect width={W} height={H} fill="#fff" />{HEADER.map((t) => <text class={t.cls} x={t.x} y={t.y} font-size={t.size} text-anchor={t.anchor} letter-spacing={t.ls} fill="#000" stroke="#000" stroke-width="7" stroke-linejoin="round">{t.text}</text>)}</mask>}
+            <filter id="idc-ghost"><feColorMatrix type="matrix" values="0 0 0 0 0.16  0 0 0 0 0.42  0 0 0 0 0.52  0 0 0 0.5 0" /></filter>
+            <path id="idc-edge" d={edge(11, 24)} />
+            <path id="idc-seal-text" d="M286 395A49 49 0 1 1 285.9 395" />
+            {/* linen texture laid into the whole card */}
+            <pattern id="idc-linen" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0H3M0 0V3" stroke="#ffffff" stroke-width="0.35" /><path d="M0 1.5H3" stroke="#2f6f86" stroke-width="0.2" opacity="0.5" /></pattern>
+            {/* halftone dot screen, fading out from two corners */}
+            <pattern id="idc-dots" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="2.5" cy="2.5" r="0.75" fill="#4a5fc4" /></pattern>
+            <radialGradient id="idc-corner-a" cx="0" cy="0" r="0.5"><stop offset="0" stop-color="#fff" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></radialGradient>
+            <radialGradient id="idc-corner-b" cx="1" cy="1" r="0.45"><stop offset="0" stop-color="#fff" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></radialGradient>
+            <mask id="idc-corners"><rect width={W} height={H} fill="url(#idc-corner-a)" /><rect width={W} height={H} fill="url(#idc-corner-b)" /></mask>
+          </defs>
+
+          {/* texture: linen over everything, dot screen in two corners */}
+          <rect class="idc-linen" width={W} height={H} fill="url(#idc-linen)" opacity="0.45" />
+          {!morph && <rect width={W} height={H} fill="url(#idc-dots)" mask="url(#idc-corners)" opacity="0.22" />}
+
+          {morph && (
+            <>
+              {/* pinwheel sparks */}
+              <path class="m-pop" d={sparks} />
+              {/* the holder's initials in Telugu, circled */}
+              {[{ x: 664, y: 462, t: 'శ' }, { x: 694, y: 462, t: 'రె' }].map((c) => (
+                <>
+                  <circle class="m-seal-glyph" cx={c.x} cy={c.y} r="12.5" stroke-width="1.6" />
+                  <text class="idc-t idc-t--te idc-val" x={c.x} y={c.y + 4.6} font-size="13" fill="#ffffff" text-anchor="middle">{c.t}</text>
+                </>
+              ))}
+              {/* the clearings the data sits in */}
+              {VEILS.map((v) => <ellipse cx={v.cx} cy={v.cy} rx={v.rx} ry={v.ry} fill="url(#idc-veil)" />)}
+              {/* the tribal lattice along the bottom (traced art, ./lattice-art.ts); over the clearings, below the type */}
+              <path class="m-lattice" d={LATTICE_D} transform={LATTICE_TRANSFORM} fill-rule="evenodd" />
+            </>
+          )}
+
+          {/* security fibres in the stock */}
+          {!morph && <g fill="none" stroke-width="0.9" stroke-linecap="round" opacity="0.55">{threads.map((t) => <path d={t.d} stroke={t.ink} />)}</g>}
+
+          {/* the void strip down the left edge */}
+          <g stroke="#ea8fb6" stroke-width="0.9" opacity="0.9">
+            <rect x="40" y="56" width="14" height="444" fill="none" />
+            {[44, 47, 50].map((x) => <path d={`M${x} 60V496`} />)}
+          </g>
+          <text class="idc-t idc-t--micro" transform="translate(37 496) rotate(-90)" font-size="5" fill="#d06a9a" opacity="0.9">VOID IF ALTERED ✦ VOID IF ALTERED ✦ VOID IF ALTERED ✦ VOID IF ALTERED ✦ VOID IF ALTERED ✦ VOID</text>
+          <text class="idc-t idc-t--micro idc-dim" font-size="4.6" fill="#2f6f86" opacity="0.55"><textPath href="#idc-edge">{micro}</textPath></text>
+
+          {/* portrait */}
+          <image href="/static/images/id/portrait.webp" x="64" y="46" width="252" height="380" preserveAspectRatio="xMidYMid meet" />
+
+          {/* the card number, laser-perforated down the side of the portrait: dark holes with a lit rim */}
+          <g transform="translate(326 176) rotate(90)">
+            {holes.map((h) => (<><circle cx={h.x} cy={h.y} r="1.25" fill="#ffffff" opacity="0.9" transform="translate(0.5 0.5)" /><circle cx={h.x} cy={h.y} r="1.15" fill="#25424c" opacity="0.75" /></>))}
+          </g>
+
+          {/* header: title, the iris-printed rule, type and number */}
+          <text class="idc-t idc-t--pixel idc-title" x="338" y="80" font-size="31" fill="#4b63c8">IDENTITY CARD</text>
+          <text class="idc-t idc-t--mono idc-dim" x="339" y="95" font-size="8" fill="#3f7a92" letter-spacing="2">DECENTPARADOX.ME · <tspan class="idc-t--te">గుర్తింపు కార్డు</tspan> · ID</text>
+          <rect x="339" y="101" width="250" height="2.2" fill="url(#idc-iris)" />
+          <text class="idc-t idc-t--mono idc-dim" x="812" y="54" font-size="7.5" fill="#3a6f8b" text-anchor="end" letter-spacing="1.4">TYPE ID · CODE IND</text>
+          <text class="idc-t idc-t--mono idc-val" x="812" y="72" font-size="13" fill="#56809a" text-anchor="end" letter-spacing="1">No. {holder.doc}</text>
+
+          {/* the holder's details */}
+          <g class="idc-t idc-t--mono">
+            {fields.map((fl) => (
+              <>
+                <text class="idc-lbl" x="340" y={fl.y} font-size="10.5" fill="#3a6f8b" letter-spacing="1.2"><tspan class="idc-num" fill="#c4567f">{fl.n}.</tspan> {fl.label} / <tspan class="idc-t--te">{fl.te}</tspan></text>
+                <text class="idc-val" x="338" y={fl.y + 28} font-size="26" fill="#0f2229" letter-spacing="1.6">{fl.value}</text>
+                <text class="idc-dim" x="339" y={fl.y + 35} font-size="3.3" fill="#3a6f8b" opacity="0.75" textLength="250" lengthAdjust="spacing">{microLine}</text>
+              </>
+            ))}
+            <text class="idc-lbl" x="340" y="440" font-size="9" fill="#3a6f8b" letter-spacing="1.1"><tspan class="idc-num" fill="#c4567f">5.</tspan> AUTHORITY / <tspan class="idc-t--te">అధికారం</tspan></text>
+            <text class="idc-val" x="339" y="458" font-size="14" fill="#0f2229" letter-spacing="1">DECENTPARADOX.ME</text>
+            {side.map((s) => (
+              <>
+                <text class="idc-lbl" x={s.x} y={s.y} font-size="8.6" fill="#3a6f8b" letter-spacing="1"><tspan class="idc-num" fill="#c4567f">{s.n}.</tspan> {s.label} / <tspan class="idc-t--te">{s.te}</tspan></text>
+                <text class="idc-val" x={s.x} y={s.y + 18} font-size="14" fill="#0f2229" letter-spacing="0.8">{s.value}</text>
+              </>
+            ))}
+          </g>
+
+          {/* the logo, embossed: a lit edge above and a shadow below the same shape, pressed into the stock */}
+          <g transform="translate(508 420) scale(0.064)">
+            <g transform="translate(-26 -26)" fill="#ffffff" opacity="0.95" set:html={markPaths} />
+            <g transform="translate(26 26)" fill="#3b5a72" opacity="0.42" set:html={markPaths} />
+            <g fill="#d6e6f1" set:html={markPaths} />
+          </g>
+          <g fill="none" stroke="#2b8c93" stroke-width="0.4" opacity="0.35"><path d={smallRosette} /></g>
+
+          <text class="idc-t idc-t--micro idc-dim" font-size="3.4" fill="#3a6f8b" opacity="0.8"><textPath href="#idc-seal-text">{'GENUINE ✦ DECENTPARADOX ✦ '.repeat(6)}</textPath></text>
+
+          {/* contact chip and the contactless sign; the centre pad carries engraved initials */}
+          <g transform="translate(652 120)" set:html={chip(78, 60)} />
+          <text class="idc-t idc-t--micro" x="691" y="152" font-size="5" fill="#8a6a24" opacity="0.75" text-anchor="middle">SR</text>
+          <g class="idc-cl" transform="translate(746 132)" fill="none" stroke="#3a6f8b" stroke-width="2" stroke-linecap="round" opacity="0.8">
+            {[6, 12, 18, 24].map((r) => <path d={`M${r * 0.55} ${18 - r * 0.85}A${r} ${r} 0 0 1 ${r * 0.55} ${18 + r * 0.85}`} />)}
+          </g>
+
+          {/* changeable laser image: the ghost portrait one way, the expiry year the other, under lens lines */}
+          <g class="idc__cli-a"><image href="/static/images/id/portrait.webp" x="760" y="250" width="56" height="89" filter="url(#idc-ghost)" /></g>
+          <text class="idc-t idc-t--mono idc__cli-b idc-dim" x="788" y="308" font-size="30" fill="#3a6f8b" text-anchor="middle">{String(built.getFullYear() + 10).slice(2)}</text>
+          <rect x="760" y="250" width="56" height="89" fill="url(#idc-lens)" />
+          <rect x="760" y="250" width="56" height="89" fill="none" stroke="#3a6f8b" stroke-width="0.6" opacity="0.5" rx="3" />
+
+          {/* QR code to the site, on its own quiet zone */}
+          <rect x="738" y="398" width="80" height="80" rx="4" fill="#ffffff" opacity="0.82" />
+          <svg x="744" y="404" width="68" height="68" viewBox={viewBox(qrRaw)} shape-rendering="crispEdges" set:html={qrInk} />
+
+          {/* signature, on its line */}
+          <svg x="76" y="426" width="180" height="40" viewBox={viewBox(signRaw)} preserveAspectRatio="xMinYMid meet" set:html={signInk} />
+          <path d="M74 466H270" stroke="#3a6f8b" stroke-width="0.8" stroke-dasharray="1.4 1.6" />
+          <text class="idc-t idc-t--mono" x="74" y="477" font-size="6.6" fill="#3a6f8b" letter-spacing="1.4">HOLDER'S SIGNATURE / <tspan class="idc-t--te">సంతకం</tspan></text>
+
+        </svg>
+        <div class="idc__seal" style={`--mask:${svgUrl(sealSvg)}`}></div>
+        <div class="idc__foil"></div>
+        <div class="idc__glare"></div>
+        {/* UV ink, above the foil and glare: only the printed elements appear round the pointer, the card's
+          own colour never changes; hidden until the pointer is over the card (--lit) */}
+        <svg class="idc__uv" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+          <g fill="none" stroke-width="0.55">
+            <path d={uvWaveA} stroke="#1fbfe0" />
+            <path d={uvWaveB} stroke="#d23fc0" />
+          </g>
+        </svg>
+        <div class="idc__grain"></div>
+      </article>
+      {/* masking tape across the two bottom corners, as if the card were stuck to the wall. A photo of a torn
+        strip (generated, then cut out), outside the face so the card's rounded clip doesn't trim it */}
+      <img class="idc__tape idc__tape--l" src="/static/images/id/tape.webp" alt="" aria-hidden="true" width="420" height="125" />
+      <img class="idc__tape idc__tape--r" src="/static/images/id/tape.webp" alt="" aria-hidden="true" width="420" height="125" />
+    </div>
+  </div>
+</div>
+
+
+
+<style is:global>
+  @property --mx { syntax: '<number>'; inherits: true; initial-value: 0.5; }
+  @property --my { syntax: '<number>'; inherits: true; initial-value: 0.5; }
+
+  .idc { --mx: 0.5; --my: 0.5; --lit: 0; width: 100%; max-width: 396px; }
+  .idc__stage { position: relative; width: 100%; perspective: 1400px; container-type: inline-size; }
+  /* the lean: taped at the bottom, the top tips forward off the wall, pivoting on the bottom edge. Hover
+     pushes it back flat against the wall (--lit eases 0 to 1 while the pointer is over the card). Only the
+     top moves: the card hinges on its taped bottom edge and never turns side to side */
+  .idc__tilt { --lean: calc(-9deg * (1 - var(--lit))); position: relative; aspect-ratio: 856 / 540; transform-origin: 50% 100%; transform: rotateX(var(--lean)); }
+  /* light from the upper left: the leaning card throws its shadow down and to the right. The shadow is skewed
+     about the bottom edge, so it is offset most under the lifted top and not at all at the taped bottom, and
+     softens towards the bottom where the card meets the wall. Pressed flat on hover, it slides back under
+     the card and all but goes */
+  .idc__wall-shadow {
+    --away: calc(1 - var(--lit));
+    position: absolute; inset: 0; border-radius: 4.4cqw; pointer-events: none;
+    background: rgba(45, 35, 20, 0.32); filter: blur(10px); opacity: calc(0.25 + var(--away) * 0.75);
+    transform-origin: 50% 100%;
+    transform: translateY(calc(var(--away) * 3%)) skewX(calc(var(--away) * -5deg));
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.6) 50%, transparent 92%);
+    mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.6) 50%, transparent 92%);
+  }
+  .dp-root[data-theme='dark'] .idc__wall-shadow { background: rgba(0, 0, 0, 0.6); }
+
+  .idc__tape {
+    position: absolute; z-index: 2; width: 24%; height: auto; pointer-events: none; user-select: none;
+    opacity: 0.94; filter: drop-shadow(0 1px 1.2px rgba(40, 30, 10, 0.22)) drop-shadow(0 3px 6px rgba(40, 30, 10, 0.12));
+  }
+  .idc__tape--l { left: -7%; bottom: 2%; transform: rotate(42deg); }
+  .idc__tape--r { right: -7%; bottom: 3%; transform: rotate(-38deg) scaleX(-1); }
+
+  .idc__face {
+    position: absolute; inset: 0; overflow: hidden; isolation: isolate; border-radius: 4.4cqw;
+    background:
+      radial-gradient(60% 80% at 12% 20%, #c9d3ff 0%, transparent 60%),
+      radial-gradient(50% 70% at 90% 85%, #a8b6ff 0%, transparent 60%),
+      radial-gradient(55% 60% at 75% 10%, #b9f3df 0%, transparent 65%),
+      radial-gradient(40% 50% at 20% 95%, #9ff0d9 0%, transparent 70%),
+      linear-gradient(135deg, #e3f2fb 0%, #e6fbf4 45%, #dde4ff 100%);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.7),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      inset 0 -1px 0 rgba(60, 80, 130, 0.18),
+      0 0 0 0.5px rgba(40, 30, 15, 0.12),
+      0 1px 1.5px rgba(40, 30, 15, 0.16);
+  }
+  .dp-root[data-theme='dark'] .idc__face { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 1px 1.5px rgba(0, 0, 0, 0.5); }
+
+  .idc__art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .idc__pat { position: absolute; inset: 0; pointer-events: none; }
+  .idc__pat svg { width: 100%; height: 100%; display: block; }
+  /* stroke in screen pixels, so the lines keep their weight at any card size */
+  .idc__pat path { vector-effect: non-scaling-stroke; stroke-width: 1.5px; }
+  .idc__pat--base { opacity: 0.85; }
+  .idc__pat--tint {
+    opacity: calc(var(--lit) * 0.75);
+    -webkit-mask-image: radial-gradient(circle at calc(var(--mx) * 100%) calc(var(--my) * 100%), #000 0%, rgba(0, 0, 0, 0.45) 30%, transparent 62%);
+    mask-image: radial-gradient(circle at calc(var(--mx) * 100%) calc(var(--my) * 100%), #000 0%, rgba(0, 0, 0, 0.45) 30%, transparent 62%);
+  }
+  .idc-t--mono { font-family: var(--font-mono); }
+
+  /* morph skin, in the site's colours: cream ground, ink, the red-orange pop and the amber sodium. Light by
+     default; the dark theme swaps in the same palette's dark values. */
+  .idc--morph {
+    --m-ground-a: #fffdf8; --m-ground-b: #f8f4ec; --m-ground-c: #ece7dc;
+    --m-seal-0: #b93317; --m-seal-1: #d8582f; --m-seal-2: #8f5600;
+    --m-thorn: #1a1818; --m-pop: #b93317;
+    --m-cell: #fffdf8;
+    --m-title: #1a1818; --m-lbl: #55504b; --m-val: #1a1818; --m-dim: #6b655f; --m-num: #b93317;
+  }
+  .dp-root[data-theme='dark'] .idc--morph {
+    --m-ground-a: #221f1f; --m-ground-b: #1a1818; --m-ground-c: #121010;
+    --m-seal-0: #ff6f52; --m-seal-1: #ff8a5c; --m-seal-2: #f0b54a;
+    --m-thorn: #f0b54a; --m-pop: #ff6f52;
+    --m-cell: #121010;
+    --m-title: #ece7df; --m-lbl: #a69f98; --m-val: #ece7df; --m-dim: #8f8882; --m-num: #ff6f52;
+  }
+  .idc--morph .idc__face { background: linear-gradient(180deg, var(--m-ground-a) 0%, var(--m-ground-b) 60%, var(--m-ground-c) 100%); }
+  .idc--morph .idc__pat--base { opacity: 1; }
+  .idc--morph .idc__pat--tint { opacity: calc(var(--lit) * 0.9); }
+  .idc--morph .idc-linen { opacity: 0.2; }
+  .dp-root[data-theme='dark'] .idc--morph .idc-linen { opacity: 0.06; }
+  .idc--morph .m-lattice { fill: url(#idc-lattice); }
+  .idc--morph .m-pop { fill: var(--m-pop); }
+  .idc--morph .m-seal-glyph { fill: var(--m-cell); stroke: var(--m-pop); }
+  .idc--morph .idc-title { fill: var(--m-title); }
+  .idc--morph .idc-lbl { fill: var(--m-lbl); }
+  .idc--morph .idc-num { fill: var(--m-num); }
+  .idc--morph .idc-val { fill: var(--m-val); }
+  .idc--morph .idc-dim { fill: var(--m-dim); }
+  .idc--morph .idc-cl { stroke: var(--m-val); }
+  .dp-root[data-theme='dark'] .idc--morph .idc__glare { mix-blend-mode: screen; opacity: calc(0.06 + var(--lit) * 0.16); }
+  .dp-root[data-theme='dark'] .idc--morph .idc__grain { mix-blend-mode: screen; opacity: 0.18; }
+  .idc--morph .idc__seal { background: conic-gradient(from calc(var(--mx) * 360deg + var(--my) * 120deg), var(--m-seal-0), var(--m-seal-2), var(--m-val), var(--m-seal-1), var(--m-seal-0)); }
+  .idc-t--te { font-family: 'Noto Sans Telugu', 'Kohinoor Telugu', 'Telugu Sangam MN', 'Nirmala UI', Gautami, sans-serif; letter-spacing: 0; }
+  .idc-t--micro { font-family: var(--font-mono); letter-spacing: 0.3px; }
+  .idc-t--pixel { font-family: GeistPixelGrid, var(--font-mono); letter-spacing: 0.5px; }
+
+  /* changeable laser image: tilt one way for the portrait, the other for the year */
+  .idc__cli-a { opacity: clamp(0, calc(1.6 - var(--mx) * 2), 0.85); }
+  .idc__cli-b { opacity: clamp(0, calc(var(--mx) * 2 - 0.6), 0.75); }
+
+  /* foil: a rainbow band seen through a fine diffraction grating; it slides with the light */
+  .idc__foil {
+    position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(115deg,
+      transparent 18%, #ff5fb0 28%, #ffd84d 36%, #5dffb5 44%, #4cc9ff 52%, #9a6bff 60%, #ff5fb0 68%, transparent 80%);
+    background-size: 300% 300%;
+    background-position: calc(var(--mx) * 100%) calc(var(--my) * 100%);
+  }
+  .idc__foil {
+    mix-blend-mode: color-dodge; opacity: calc(0.32 + var(--lit) * 0.3);
+    -webkit-mask-image: repeating-linear-gradient(62deg, #000 0 1px, rgba(0, 0, 0, 0.25) 1px 3px), radial-gradient(farthest-corner at calc(var(--mx) * 100%) calc(var(--my) * 100%), #000 0%, rgba(0, 0, 0, 0.35) 70%);
+    -webkit-mask-composite: source-in;
+    mask-image: repeating-linear-gradient(62deg, #000 0 1px, rgba(0, 0, 0, 0.25) 1px 3px), radial-gradient(farthest-corner at calc(var(--mx) * 100%) calc(var(--my) * 100%), #000 0%, rgba(0, 0, 0, 0.35) 70%);
+    mask-composite: intersect;
+  }
+
+  /* the hologram seal over the portrait's corner: a full spectrum that turns with the light */
+  .idc__seal {
+    position: absolute; left: calc(240 / 856 * 100%); top: calc(398 / 540 * 100%); width: calc(92 / 856 * 100%); aspect-ratio: 1;
+    background: conic-gradient(from calc(var(--mx) * 360deg + var(--my) * 120deg), #ff6fb5, #ffd166, #6dffb3, #5ec8ff, #a77bff, #ff6fb5);
+    -webkit-mask: var(--mask) center / contain no-repeat; mask: var(--mask) center / contain no-repeat;
+    opacity: calc(0.75 + var(--lit) * 0.25); filter: saturate(1.15) brightness(1.02) drop-shadow(0 0 0.6px rgba(255, 255, 255, 0.9));
+  }
+
+  /* glare: where the light catches the laminate */
+  .idc__glare {
+    position: absolute; inset: 0; pointer-events: none; mix-blend-mode: soft-light;
+    background:
+      radial-gradient(circle at calc(var(--mx) * 100%) calc(var(--my) * 100%), rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.35) 22%, transparent 55%),
+      linear-gradient(calc(105deg + (var(--mx) - 0.5) * 40deg), transparent 35%, rgba(255, 255, 255, 0.5) 48%, transparent 60%);
+    opacity: calc(0.45 + var(--lit) * 0.55);
+  }
+
+  /* grain and hairline scratches in the laminate */
+  /* UV ink: the waves come up softly round the pointer, nothing else changes */
+  .idc__uv {
+    position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+    display: block; opacity: calc(var(--lit) * 0.45);
+    -webkit-mask-image: radial-gradient(circle at calc(var(--mx) * 100%) calc(var(--my) * 100%), #000 0%, rgba(0, 0, 0, 0.45) 16%, transparent 32%);
+    mask-image: radial-gradient(circle at calc(var(--mx) * 100%) calc(var(--my) * 100%), #000 0%, rgba(0, 0, 0, 0.45) 16%, transparent 32%);
+  }
+
+  .idc__grain {
+    position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: 0.32;
+    background-image:
+      url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.42 0 0 0 0 0.5 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 856 540'%3E%3Cg stroke='%23ffffff' stroke-width='0.7' fill='none' opacity='0.9'%3E%3Cpath d='M120 60l90 38M480 310l120 -46M610 90l-40 70M300 470l70 -20M700 420l60 30M380 150l36 52M60 300l40 -12M520 40l64 18'/%3E%3C/g%3E%3Cg stroke='%2340506a' stroke-width='0.5' fill='none' opacity='0.5'%3E%3Cpath d='M240 120l50 22M640 360l-70 40M420 500l40 -36M760 200l-30 50'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 220px 220px, 100% 100%;
+  }
+
+</style>
+
+<script is:inline data-astro-rerun>
+  ;(() => {
+    document.querySelectorAll('[data-idc]').forEach((root) => {
+      if (root.dataset.ready) return
+      root.dataset.ready = '1'
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      const stage = root.querySelector('.idc__stage')
+
+      // the light eases towards a target: the pointer while it is over the card, otherwise a slow
+      // figure of eight, so the foil still moves on a phone. --lit also drives the push: the card leans
+      // off the wall and hover presses it flat (see .idc__tilt).
+      const now = { x: 0.5, y: 0.5, lit: 0 }
+      let target = null
+      let running = false
+      let frame = 0
+      const t0 = performance.now()
+      const tick = (t) => {
+        const s = (t - t0) / 1000
+        const goal = target || { x: 0.5 + 0.32 * Math.sin(s * 0.45), y: 0.5 + 0.2 * Math.sin(s * 0.9) }
+        const k = target ? 0.18 : 0.05
+        now.x += (goal.x - now.x) * k
+        now.y += (goal.y - now.y) * k
+        now.lit += ((target ? 1 : 0) - now.lit) * 0.1
+        root.style.setProperty('--mx', now.x.toFixed(4))
+        root.style.setProperty('--my', now.y.toFixed(4))
+        root.style.setProperty('--lit', now.lit.toFixed(3))
+        if (running) frame = requestAnimationFrame(tick)
+      }
+      const start = () => { if (!running) { running = true; frame = requestAnimationFrame(tick) } }
+      const stop = () => { running = false; cancelAnimationFrame(frame) }
+
+      const aim = (e) => {
+        const r = stage.getBoundingClientRect()
+        target = { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) }
+      }
+      stage.addEventListener('pointermove', aim)
+      stage.addEventListener('pointerdown', aim)
+      stage.addEventListener('pointerleave', () => (target = null))
+      stage.addEventListener('pointercancel', () => (target = null))
+
+      // only animate while the card is on screen
+      new IntersectionObserver(([entry]) => (entry.isIntersecting ? start() : stop())).observe(root)
+    })
+  })()
+</script>
