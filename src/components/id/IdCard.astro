@@ -3,11 +3,11 @@
 // carries. Portrait, numbered fields with microprint baselines, signature, contact chip, a changeable laser
 // image (ghost portrait one way, expiry year the other), a hologram seal, a diffractive stripe, a QR code to
 // this site, the card number laser-perforated, an embossed mark, security fibres, a pattern that only shows
-// under the light, and a TD1 machine readable zone, all over guilloche, microtext and line-stacked shapes.
+// under the light, and a TD1 machine readable zone, all over guilloche, microtext, twisting ribbons and a stacked ring.
 // The foil, glare and hidden pattern follow the pointer and the card tilts towards it; with nothing over
 // it the light drifts and the card holds still. Fixed in place for reduced motion.
 // Art helpers: ./card-art.ts. Everything is drawn in one 856 x 540 space (ID-1 size, ten units a millimetre).
-import { H, SHAPES, W, chip, extrude, fibres, markPaths, mrz, perforation, rosette, waves } from './card-art'
+import { H, SHAPES, W, chip, extrude, fibres, markPaths, mrz, perforation, ribbon, rosette, waves } from './card-art'
 
 const holder = { surname: 'REDDY', given: 'SASANK', doc: 'DPRDX0001', nation: 'IND' }
 
@@ -23,14 +23,11 @@ const rosettes = [0, 0.11, 0.22].map((t, i) => rosette(600, 214, 118, 9, 26 + i 
 const smallRosette = rosette(470, 400, 46, 4, 12, 0, 700)
 const band = waves(0, W, 404, 16, 2.6, 9, 54)
 // stacked-line shapes, each a different solid: cylinder, prism, sparkle, arch, hex prism, ring
-const blocks = [
-  extrude(SHAPES.disc(26, 11), 486, 50, 9),
-  extrude(SHAPES.tri(24), 560, 52, 9),
-  extrude(SHAPES.spark(22), 632, 48, 8),
-  extrude(SHAPES.arch(28, 0.5), 56, 470, 10),
-  extrude(SHAPES.hex(26), 300, 482, 12),
-  extrude(SHAPES.ring(26, 12, 0.5), 470, 524, 8),
-  extrude(SHAPES.tri(24), 842, 528, 10),
+// iridescent ribbons that twist across the corners
+const ribbons = [
+  ribbon([420, 46], [520, -30], [600, 110], [760, 18], 14, 34, 1.5),
+  ribbon([-10, 512], [110, 420], [250, 580], [400, 470], 14, 32, 2),
+  ribbon([640, 548], [740, 470], [800, 560], [880, 488], 10, 22, 1),
 ]
 // the big one behind the right column: a wide ring, stacked
 const bigRing = extrude(SHAPES.ring(150, 78, 0.62), 690, 360, 16, 2.2)
@@ -71,7 +68,7 @@ const uvSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="120" 
       <article class="idc__face" aria-label={`Identity card ${holder.doc}. Name: Sasank Reddy. Role: design engineer. Affiliation: Flam. Lives in Bengaluru, India. Issued ${issued}, expires ${expires}. The QR code opens decentparadox.me.`}>
         <svg class="idc__art" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
           <defs>
-            <pattern id="idc-hatch-mint" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><path d="M0 0V4" stroke="#53e0b4" stroke-width="1.3" /></pattern>
+            <linearGradient id="idc-ribbon" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="856" y2="540"><stop offset="0" stop-color="#3fd6b0" /><stop offset="0.3" stop-color="#e98fc4" /><stop offset="0.55" stop-color="#8a8cf2" /><stop offset="0.8" stop-color="#3fd6b0" /><stop offset="1" stop-color="#e98fc4" /></linearGradient>
             <pattern id="idc-hatch-peri" width="3.4" height="3.4" patternUnits="userSpaceOnUse" patternTransform="rotate(-30)"><path d="M0 0V3.4" stroke="#7d8ef2" stroke-width="1.1" /></pattern>
             <pattern id="idc-lens" width="2.4" height="10" patternUnits="userSpaceOnUse"><path d="M0 0V10" stroke="#ffffff" stroke-width="0.9" opacity="0.7" /></pattern>
             <radialGradient id="idc-halo" cx="0.5" cy="0.45" r="0.5"><stop offset="0" stop-color="#fbf3c4" stop-opacity="0.85" /><stop offset="1" stop-color="#fbf3c4" stop-opacity="0" /></radialGradient>
@@ -83,7 +80,7 @@ const uvSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="120" 
             <path id="idc-edge" d={edge(11, 24)} />
           </defs>
 
-          {/* card stock: halo, guilloche, wave band, chevron, the extruded mark, line-stacked blocks */}
+          {/* card stock: halo, guilloche, wave band, chevron, the stacked ring, twisting ribbons */}
           <ellipse cx="190" cy="230" rx="150" ry="170" fill="url(#idc-halo)" />
           <g fill="none" stroke="#2b8c93" stroke-width="0.55" opacity="0.2">{rosettes.map((d) => <path d={d} />)}</g>
           <g fill="none" stroke="#e98fbd" stroke-width="0.7" opacity="0.38" set:html={band} />
@@ -92,8 +89,8 @@ const uvSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="120" 
             <path class="idc__shift" d={bigRing.lines} fill="none" stroke="#7b8cf0" stroke-width="0.8" opacity="0.6" />
             <path d={bigRing.top} fill="url(#idc-hatch-peri)" fill-rule="evenodd" stroke="#6f80ec" stroke-width="1.3" opacity="0.85" />
           </g>
-          <g class="idc__shift idc__shift--b">
-            {blocks.map((b) => (<><path d={b.lines} fill="none" stroke="#37d3a4" stroke-width="0.9" opacity="0.85" /><path d={b.top} fill="url(#idc-hatch-mint)" fill-rule="evenodd" stroke="#2fc697" stroke-width="1" /></>))}
+          <g class="idc__shift idc__shift--b" fill="none" stroke="url(#idc-ribbon)" stroke-width="1" opacity="1">
+            {ribbons.map((d) => <path d={d} />)}
           </g>
 
           {/* security fibres in the stock */}

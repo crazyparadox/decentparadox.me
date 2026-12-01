@@ -109,6 +109,33 @@ export function chip(w: number, h: number) {
     <rect x="1.5" y="1.5" width="${w - 3}" height="${f(h * 0.45)}" rx="7" fill="#fff" opacity="0.18"/>`
 }
 
+/* ---------- ribbons ---------- */
+
+type P = [number, number]
+// a twisting ribbon along a cubic curve: n lines spread across its width, the width swinging through
+// zero as it twists, so the bundle pinches and flips like printed ribbon guilloche
+export function ribbon(p0: P, c1: P, c2: P, p3: P, n: number, width: number, twists: number, steps = 90) {
+  const at = (t: number, i: 0 | 1) => {
+    const u = 1 - t
+    return u * u * u * p0[i] + 3 * u * u * t * c1[i] + 3 * u * t * t * c2[i] + t * t * t * p3[i]
+  }
+  const tan = (t: number, i: 0 | 1) => {
+    const u = 1 - t
+    return 3 * u * u * (c1[i] - p0[i]) + 6 * u * t * (c2[i] - c1[i]) + 3 * t * t * (p3[i] - c2[i])
+  }
+  let d = ''
+  for (let j = 0; j < n; j++) {
+    const k = j / (n - 1) - 0.5
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps
+      const tx = tan(t, 0), ty = tan(t, 1), len = Math.hypot(tx, ty) || 1
+      const w = width * Math.cos(Math.PI * twists * t) * (0.55 + 0.45 * Math.sin(Math.PI * t))
+      d += `${s ? 'L' : 'M'}${f(at(t, 0) - (ty / len) * k * w)} ${f(at(t, 1) + (tx / len) * k * w)}`
+    }
+  }
+  return d
+}
+
 /* ---------- extruded shapes ---------- */
 
 // the outline of a shape centred on (cx, cy), for the stacked-line blocks
@@ -120,19 +147,6 @@ export const SHAPES = {
   // ring: an ellipse with a hole, filled even-odd
   ring: (rx: number, ry: number, t: number): Outline => (cx, cy) =>
     SHAPES.disc(rx, ry)(cx, cy) + SHAPES.disc(rx * t, ry * t)(cx, cy),
-  // triangle seen from above at an angle: a prism once stacked
-  tri: (s: number): Outline => (cx, cy) => `M${f(cx)} ${f(cy - s * 0.55)}L${f(cx + s)} ${f(cy + s * 0.35)}L${f(cx - s)} ${f(cy + s * 0.35)}Z`,
-  // hexagon, flattened: a hex prism once stacked
-  hex: (s: number): Outline => (cx, cy) =>
-    'M' + Array.from({ length: 6 }, (_, k) => `${f(cx + s * Math.cos((Math.PI / 3) * k))} ${f(cy + s * 0.5 * Math.sin((Math.PI / 3) * k))}`).join('L') + 'Z',
-  // four-point sparkle
-  spark: (s: number): Outline => (cx, cy) =>
-    `M${f(cx)} ${f(cy - s * 0.6)}Q${f(cx + s * 0.12)} ${f(cy - s * 0.08)} ${f(cx + s)} ${f(cy)}Q${f(cx + s * 0.12)} ${f(cy + s * 0.08)} ${f(cx)} ${f(cy + s * 0.6)}Q${f(cx - s * 0.12)} ${f(cy + s * 0.08)} ${f(cx - s)} ${f(cy)}Q${f(cx - s * 0.12)} ${f(cy - s * 0.08)} ${f(cx)} ${f(cy - s * 0.6)}Z`,
-  // arch: a half ring standing on its feet
-  arch: (r: number, t: number): Outline => (cx, cy) => {
-    const ri = r * t
-    return `M${f(cx - r)} ${f(cy)}A${r} ${r * 0.62} 0 0 1 ${f(cx + r)} ${f(cy)}L${f(cx + ri)} ${f(cy)}A${ri} ${ri * 0.62} 0 0 0 ${f(cx - ri)} ${f(cy)}Z`
-  },
 }
 
 // stack an outline: the same shape repeated a little higher each time, the top one solid
