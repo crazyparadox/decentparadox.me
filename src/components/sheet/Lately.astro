@@ -9,9 +9,9 @@
 <span class="dp-lately" data-lately hidden>
   <span data-lately-song hidden>
     <span data-lately-verb>last played</span>
-    <span class="dp-tip"><a class="dp-tip__word" target="_blank" rel="noopener noreferrer" aria-describedby="tip-lately-song" data-title></a><span class="dp-tip__note" id="tip-lately-song" role="tooltip"><img alt="" loading="lazy" decoding="async" /><span class="dp-tip__text" data-note></span></span></span></span><span data-lately-join hidden>, and </span><span data-lately-film hidden>
+    <span class="dp-tip"><span class="dp-tip__word" aria-describedby="tip-lately-song" data-title></span><span class="dp-tip__note" id="tip-lately-song" role="tooltip"><img alt="" width="160" height="213" loading="lazy" decoding="async" /><span class="dp-tip__text" data-note></span></span></span></span><span data-lately-join hidden>, and </span><span data-lately-film hidden>
     <span data-lately-film-verb>last watched</span>
-    <span class="dp-tip"><a class="dp-tip__word" target="_blank" rel="noopener noreferrer" aria-describedby="tip-lately-film" data-title></a><span class="dp-tip__note" id="tip-lately-film" role="tooltip"><img alt="" loading="lazy" decoding="async" /><span class="dp-tip__text" data-note></span></span></span></span>.
+    <span class="dp-tip"><span class="dp-tip__word" aria-describedby="tip-lately-film" data-title></span><span class="dp-tip__note" id="tip-lately-film" role="tooltip"><img alt="" width="160" height="213" loading="lazy" decoding="async" /><span class="dp-tip__text" data-note></span></span></span></span>.
 </span>
 
 <script is:inline data-astro-rerun>
@@ -45,22 +45,45 @@
       join.hidden = verbs.length < 2
       line.hidden = false
     }
-    const fill = (part, { title, note, art, href }) => {
-      const word = part.querySelector('[data-title]')
+    const fill = (part, { title, note, art, href, label }) => {
+      let word = part.querySelector('[data-title]')
+      if (href) {
+        const link = document.createElement('a')
+        link.className = 'dp-tip__word'
+        link.href = href
+        link.target = '_blank'
+        link.rel = 'noopener noreferrer'
+        link.setAttribute('data-title', '')
+        const described = word.getAttribute('aria-describedby')
+        if (described) link.setAttribute('aria-describedby', described)
+        word.replaceWith(link)
+        word = link
+      }
       word.textContent = title
-      if (href) word.href = href
-      else word.removeAttribute('href')
+      word.setAttribute('aria-label', label)
       part.querySelector('[data-note]').textContent = note
       const img = part.querySelector('img')
-      if (art) { img.src = art; img.alt = title } else img.remove()
+      if (art) {
+        img.src = art
+        img.alt = title
+        img.width = 160
+        img.height = 213
+      } else img.remove()
       part.hidden = false
     }
     fetch('/api/spotify')
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then(({ track }) => {
         if (!track) return
-        song.querySelector('[data-lately-verb]').textContent = track.playing ? 'listening to' : 'last played'
-        fill(song, { title: track.name, note: track.artist, art: track.art, href: track.url })
+        const verb = track.playing ? 'listening to' : 'last played'
+        song.querySelector('[data-lately-verb]').textContent = verb
+        fill(song, {
+          title: track.name,
+          note: track.artist,
+          art: track.art,
+          href: track.url,
+          label: `${verb} ${track.name} by ${track.artist} on Spotify`,
+        })
       })
       .catch(() => {})
       .finally(settle)
@@ -70,12 +93,14 @@
         const item = data && data.status === 'ok' && data.items && data.items[0]
         if (!item) return
         const m = item.title.match(/^(.+?), (\d{4})(?: - (.+))?$/)
+        const filmTitle = m ? m[1] : item.title
         fill(film, {
-          title: m ? m[1] : item.title,
+          title: filmTitle,
           note: m ? [m[2], m[3]].filter(Boolean).join(' · ') : '',
           // the feed's thumbnail field is often empty; the poster is always in the entry's HTML
           art: item.thumbnail || ((item.description || item.content || '').match(/<img[^>]+src="([^"]+)"/) || [])[1] || '',
           href: item.link,
+          label: `Last watched ${filmTitle} on Letterboxd`,
         })
       })
       .catch(() => {})

@@ -4,10 +4,13 @@ export const prerender = false
 import Breadcrumbs from '@/components/Breadcrumbs.astro'
 import Container from '@/components/Container.astro'
 import AskChat from '@/components/AskChat'
+import PageHead from '@/components/PageHead.astro'
 import Layout from '@/layouts/Layout.astro'
 import { getSession } from '@/lib/auth'
 
 const session = await getSession(Astro.cookies)
+const guestSpent = Astro.cookies.get('dp_guest_ask')?.value === '1'
+const canChat = Boolean(session) || !guestSpent
 const error = Astro.url.searchParams.get('error')
 ---
 
@@ -15,6 +18,7 @@ const error = Astro.url.searchParams.get('error')
   title="Ask"
   description="Chat with an AI that knows about Sasank Reddy — his work, projects, and interests."
 >
+  <PageHead slot="head" title="Ask" description="Chat with an AI that knows about Sasank Reddy — his work, projects, and interests." />
   <Container class="flex flex-col gap-y-6">
     <Breadcrumbs items={[{ label: 'Ask', icon: 'lucide:message-circle' }]} />
 
@@ -60,18 +64,27 @@ const error = Astro.url.searchParams.get('error')
       }
 
       {
-        session ? (
-          <AskChat client:load />
+        canChat ? (
+          <>
+            {!session && (
+              <p class="mb-4 max-w-prose text-sm leading-relaxed text-muted-foreground">
+                The first question is free. After that, a GitHub sign-in keeps
+                the assistant free for genuine visitors and stops bots from
+                running up the AI bill. We only read your public profile.
+              </p>
+            )}
+            <AskChat client:load guest={!session} />
+          </>
         ) : (
           <div class="flex h-[70vh] min-h-[480px] flex-col items-center justify-center gap-5 rounded-xl border bg-background text-center">
             <div class="space-y-2 px-6">
               <h2 class="text-lg font-medium text-foreground">
-                Sign in to start chatting
+                Sign in to keep asking
               </h2>
               <p class="mx-auto max-w-sm text-sm text-muted-foreground">
-                A quick GitHub sign-in keeps the assistant free for genuine
-                visitors and stops bots from running up the AI bill. We only
-                read your public profile.
+                That was the free question. A GitHub sign-in keeps the assistant
+                free for genuine visitors and stops bots from running up the AI
+                bill. We only read your public profile.
               </p>
             </div>
             <a

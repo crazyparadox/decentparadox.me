@@ -118,5 +118,8 @@ export default defineConfig({
     remarkPlugins: [remarkMath, remarkEmoji],
   },
 
-  adapter: netlify(),
+  // Build AVIF/WebP at compile time so covers are static hashed files.
+  // The Netlify Image CDN path needs a runtime that local checks and a
+  // cold deploy don't have, and the hashed files can be cached for a year.
+  adapter: netlify({ imageCDN: false }),
 })

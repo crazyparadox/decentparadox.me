@@ -14,7 +14,7 @@
 
   const resolveIn = (img: HTMLImageElement) =>
     new Promise<void>((done) => {
-      const box = img.parentElement!
+      const box = img.closest('.dp-thumb') ?? img.parentElement!
       const canvas = document.createElement('canvas')
       const w = (canvas.width = Math.max(1, Math.round(box.clientWidth)))
       const h = (canvas.height = Math.max(1, Math.round(box.clientHeight)))
@@ -69,7 +69,7 @@
       { threshold: 0.25 },
     )
     document.querySelectorAll<HTMLImageElement>('img[data-reveal]').forEach((img) => {
-      img.parentElement?.classList.add('is-waiting')
+      ;(img.closest('.dp-thumb') ?? img.parentElement)?.classList.add('is-waiting')
       io.observe(img)
     })
   }

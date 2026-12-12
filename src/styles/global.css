@@ -132,16 +132,25 @@
 @font-face {
   font-family: "InclusiveSans";
   src: url("/fonts/InclusiveSans-VariableFont_wght.ttf") format("truetype");
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
 }
 
 @font-face {
   font-family: "InstrumentSerif";
   src: url("/fonts/InstrumentSerif-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
 }
 
 @font-face {
   font-family: "InstrumentSerifItalic";
   src: url("/fonts/InstrumentSerif-Italic.ttf") format("truetype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
 }
 
 :root {

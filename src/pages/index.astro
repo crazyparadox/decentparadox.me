@@ -10,7 +10,9 @@ import ProjectPlate from '@/components/sheet/ProjectPlate.astro'
 import Tip from '@/components/sheet/Tip.astro'
 import { SITE } from '@/consts'
 import Layout from '@/layouts/Layout.astro'
+import { Picture } from 'astro:assets'
 import { getCollection } from 'astro:content'
+import heroCar from '../../public/static/images/character/bat-car-hero.webp'
 
 const posts = (await getCollection('blog'))
   .filter((post) => !post.data.draft)
@@ -36,7 +38,18 @@ const stamp = (d: Date) => `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.
   <header class="hero dp-grid">
     <div class="hero__id">
       {/* the mascot at work on the roof of the car, earphones in, stickers on the laptop; mirrored left to right */}
-      <img class="hero__car" src="/static/images/character/bat-car-hero.webp?v=5" alt="A cartoon bat in a hoodie and wired earphones sitting cross-legged on the roof of an old blue car, typing on a laptop covered in stickers" width="838" height="954" />
+      <Picture
+        pictureAttributes={{ class: 'hero__car' }}
+        src={heroCar}
+        formats={['avif', 'webp']}
+        widths={[400, 640]}
+        sizes="(max-width: 900px) 78vw, 300px"
+        alt="A cartoon bat in a hoodie and wired earphones sitting cross-legged on the roof of an old blue car, typing on a laptop covered in stickers"
+        loading="eager"
+        decoding="async"
+        fetchpriority="high"
+        quality={68}
+      />
       <h2 class="hero__hello"><Hello /></h2>
       <p class="dp-body hero__role">
         Design Engineer. I work at
@@ -48,6 +61,22 @@ const stamp = (d: Date) => `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.
       i design and build software, mostly small tools i wanted to use <em data-scribble="circle">myself</em>.
     </h1>
   </header>
+
+  <section class="picks" aria-label="Selected work">
+    <p class="dp-micro dp-eyebrow dp-eyebrow--doodle"><Doodle name="star" /><b>select works</b></p>
+    <ul class="picks__row">
+      {
+        works.slice(0, 3).map((w) => (
+          <li>
+            <a href={w.href}>
+              <span class="picks__name" data-scribble="underline">{w.name}</span>
+              <span class="picks__line">{w.line.split(' _ ')[0]}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
 
   <section class="about">
     <p class="dp-micro dp-eyebrow dp-eyebrow--doodle"><Doodle name="star" /><b>about</b></p>

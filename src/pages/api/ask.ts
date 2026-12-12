@@ -1,10 +1,48 @@
 import type { APIRoute } from 'astro'
+import { createHash } from 'node:crypto'
 import { streamText, convertToModelMessages, type UIMessage } from 'ai'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { Fact0Client } from '@fact0/sdk'
+import { getStore } from '@netlify/blobs'
 import { getSession } from '@/lib/auth'
 
 export const prerender = false
+
+const GUEST_WINDOW_MS = 24 * 60 * 60 * 1000
+const guestHits = new Map<string, number>()
+
+function clientIp(request: Request) {
+  return (
+    request.headers.get('x-nf-client-connection-ip') ||
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    ''
+  )
+}
+
+// One guest question per IP per day. Blobs make the cap hold across instances.
+// If Blobs aren't available in production, guests are turned away rather than
+// left uncapped against the model bill. Local dev falls back to process memory.
+async function takeGuestQuestion(ip: string): Promise<'ok' | 'used' | 'closed'> {
+  if (!ip) return import.meta.env.DEV ? 'ok' : 'closed'
+  const key = createHash('sha256').update(ip).digest('hex').slice(0, 32)
+  const fresh = (at: number) => Date.now() - at < GUEST_WINDOW_MS
+  try {
+    const store = getStore('ask-guests')
+    const prev = (await store.get(key, { type: 'json' })) as { at?: number } | null
+    if (prev?.at && fresh(prev.at)) return 'used'
+    await store.setJSON(key, { at: Date.now() })
+    return 'ok'
+  } catch (error) {
+    if (!import.meta.env.DEV) {
+      console.error('Guest ask quota unavailable:', error)
+      return 'closed'
+    }
+    const at = guestHits.get(key)
+    if (at && fresh(at)) return 'used'
+    guestHits.set(key, Date.now())
+    return 'ok'
+  }
+}
 
 const SYSTEM_PROMPT = `You are "Ask Sasank", a friendly AI assistant embedded on the personal portfolio site of Sasank Reddy (handle: "decentparadox"). Your only job is to answer visitors' questions about Sasank — who he is, what he builds, his skills, projects, and interests.
 
@@ -40,13 +78,43 @@ function getFact0(): Fact0Client | null {
 }
 
 export const POST: APIRoute = async ({ request, cookies }) => {
-  // Gate behind GitHub login so visitors can't run up the model bill.
+  // Signed-in visitors are unlimited. Everyone else gets one question per day,
+  // then GitHub sign-in, so the model bill stays bounded.
   const session = await getSession(cookies)
   if (!session) {
-    return new Response(
-      JSON.stringify({ error: 'You must sign in with GitHub to chat.' }),
-      { status: 401, headers: { 'Content-Type': 'application/json' } },
-    )
+    let messagesPreview: UIMessage[] = []
+    try {
+      const body = (await request.clone().json()) as { messages?: UIMessage[] }
+      messagesPreview = body.messages ?? []
+    } catch {
+      messagesPreview = []
+    }
+    const userCount = messagesPreview.filter((m) => m.role === 'user').length
+    if (userCount !== 1) {
+      return new Response(
+        JSON.stringify({ error: 'Sign in with GitHub to ask another question.' }),
+        { status: 401, headers: { 'Content-Type': 'application/json' } },
+      )
+    }
+    const quota = await takeGuestQuestion(clientIp(request))
+    if (quota !== 'ok') {
+      return new Response(
+        JSON.stringify({
+          error:
+            quota === 'used'
+              ? 'Sign in with GitHub to ask another question.'
+              : 'Sign in with GitHub to chat.',
+        }),
+        { status: 401, headers: { 'Content-Type': 'application/json' } },
+      )
+    }
+    cookies.set('dp_guest_ask', '1', {
+      path: '/',
+      httpOnly: true,
+      secure: import.meta.env.PROD,
+      sameSite: 'lax',
+      maxAge: 60 * 60 * 24,
+    })
   }
 
   let messages: UIMessage[]
@@ -70,7 +138,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   const fact0 = getFact0()
   const runId = crypto.randomUUID()
   const actor = {
-    id: session.login,
+    id: session?.login ?? 'guest',
     type: 'human' as const,
     email: undefined,
   }
@@ -92,7 +160,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
         resource: { id: runId, type: 'agent.run', name: 'ask-sasank' },
         outcome: 'success',
         metadata: {
-          githubLogin: session.login,
+          githubLogin: session?.login ?? 'guest',
           question: lastUserText,
           messageCount: messages.length,
         },
@@ -111,7 +179,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
           agent_id: 'ask-sasank-agent',
           agent_name: 'Ask Sasank',
           trigger: 'chat_message',
-          metadata: { githubLogin: session.login, runId },
+          metadata: { githubLogin: session?.login ?? 'guest', runId },
         })
         .then((execution) => execution.id as string)
         .catch((err) => {
@@ -162,7 +230,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
             resource: { id: runId, type: 'agent.run', name: 'ask-sasank' },
             outcome: 'success',
             metadata: {
-              githubLogin: session.login,
+              githubLogin: session?.login ?? 'guest',
               question: lastUserText,
               answer: text.slice(0, 2000),
               finishReason,
@@ -183,7 +251,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
           action: 'agent.run.completed',
           resource: { id: runId, type: 'agent.run', name: 'ask-sasank' },
           outcome: 'error',
-          metadata: { githubLogin: session.login, error: error?.message },
+          metadata: { githubLogin: session?.login ?? 'guest', error: error?.message },
         })
         .catch(() => {})
     }
