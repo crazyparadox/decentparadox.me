@@ -8,6 +8,7 @@ import IdCard from '@/components/id/IdCard.astro'
 import Lately from '@/components/sheet/Lately.astro'
 import ProjectPlate from '@/components/sheet/ProjectPlate.astro'
 import Tip from '@/components/sheet/Tip.astro'
+import AboutReveal from '@/components/about/AboutReveal'
 import { SITE } from '@/consts'
 import Layout from '@/layouts/Layout.astro'
 import { getCollection } from 'astro:content'
@@ -59,23 +60,7 @@ const stamp = (d: Date) => `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.
         <IdCard skin="morph" />
       </div>
       <div class="about__body">
-        <p class="dp-body">
-          grew up watching
-          <Tip id="rockets" image="/static/images/tips/rockets.jpg?v=2" alt="The mascot seen from behind, pointing up at a rocket climbing through a dark sky" note="born and brought up near sriharikota, a barrier island in india known for its space centre.">rockets</Tip>,
-          so ofc i got curious about engineering.
-        </p>
-        <p class="dp-body">
-          couldn't build rockets tho, so i started with computers. did cs + ai, and spent most weekends on
-          <Tip id="ctfs" image="/static/images/tips/ctfs.jpg?v=3" alt="The mascot hunched at a lab bench typing on a laptop, stressed and sweating, under a hand-drawn bi0s banner">ctfs</Tip>,
-          <Tip id="design" image="/static/images/tips/graphic-designing.jpg?v=2" alt="A cartoon still of one character swinging a wrench at another, captioned GRAFIX DESING">graphic designing</Tip>, or
-          <Tip id="sleeping" image="/static/images/tips/sleeping.jpg" alt="A video game character sprawled face up across a bed, fully dressed" note="me, most weekends.">sleeping</Tip>.
-        </p>
-        <p class="dp-body">
-          now i do the same thing but with a salary. rn i'm trying to decorate my
-          <Tip id="room" image="/static/images/tips/room.jpg?v=2" alt="The mascot seen from behind, standing in a bedroom and looking up at a wall covered in posters">room</Tip>
-          and break a
-          <Tip id="habit" image="/static/images/tips/bad-habit.jpg" alt="A man in a suit with his eyes shut, pinching the bridge of his nose" note="starting a new project before finishing one.">bad habit</Tip>.
-        </p>
+        <AboutReveal client:visible />
       </div>
     </div>
   </section>
