@@ -16,7 +16,6 @@ const current = (href: string) => here === href || here.startsWith(href + '/')
     {NAV_LINKS.map((l) => <a class="dp-nav__link" href={l.href} aria-current={current(l.href) ? 'page' : undefined}>{l.label}</a>)}
   </div>
   <div class="dp-nav__end">
-    <a class="dp-nav__link dp-nav__ask" href="/ask">ask</a>
     <a class="dp-nav__link" href={`mailto:${SITE.EMAIL}`}>contact</a>
   </div>
 </nav>

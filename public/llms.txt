@@ -1,0 +1,20 @@
+# Sasank Reddy
+
+> Sasank Reddy is a design engineer who designs and builds software: Neumann, Panopticon, Tethra and other small tools.
+
+## Pages
+
+- [Home](https://decentparadox.me/): I design and build software, mostly small tools I wanted to use myself.
+- [Blog](https://decentparadox.me/blog): Longer writing by Sasank Reddy on building software and the occasional security write-up.
+- [Microblog](https://decentparadox.me/microblog): Short notes, snippets and things in progress.
+- [Guestbook](https://decentparadox.me/guestbook): Say something. It stays here.
+- [Ask](https://decentparadox.me/ask): Chat with an AI that knows about Sasank Reddy, his work, projects, and interests.
+- [Currently](https://decentparadox.me/currently): Currently working on.
+
+## Projects
+
+- [Neumann](https://decentparadox.me/projects/neumann): Code editor for agents. Desktop and web. Live.
+- [Tethra](https://decentparadox.me/projects/tethra): Chat for your own models. Desktop. Beta.
+- [Panopticon](https://decentparadox.me/projects/panopticon): Screen recorder with a memory. macOS. Live.
+- [bi0s Meetups](https://decentparadox.me/projects/bi0smeetups): Monthly infosec meetups. Web. Shipped.
+- [Cue](https://decentparadox.me/projects/cue): On-device assistant. iOS. In development.

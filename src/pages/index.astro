@@ -62,22 +62,6 @@ const stamp = (d: Date) => `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.
     </h1>
   </header>
 
-  <section class="picks" aria-label="Selected work">
-    <p class="dp-micro dp-eyebrow dp-eyebrow--doodle"><Doodle name="star" /><b>select works</b></p>
-    <ul class="picks__row">
-      {
-        works.slice(0, 3).map((w) => (
-          <li>
-            <a href={w.href}>
-              <span class="picks__name" data-scribble="underline">{w.name}</span>
-              <span class="picks__line">{w.line.split(' _ ')[0]}</span>
-            </a>
-          </li>
-        ))
-      }
-    </ul>
-  </section>
-
   <section class="about">
     <p class="dp-micro dp-eyebrow dp-eyebrow--doodle"><Doodle name="star" /><b>about</b></p>
     <div class="dp-grid about__grid">

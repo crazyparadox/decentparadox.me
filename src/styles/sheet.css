@@ -1168,23 +1168,3 @@
 /* the hero image is a picture; the frame keeps the old car width, the bitmap fills it */
 .dp-home .hero__car img { display: block; width: 100%; height: auto; }
 .dp-project__cover picture { display: block; width: 100%; height: 100%; }
-
-/* compact select-works row, in the first screen, before the longer plates */
-.dp-home .picks { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-6); padding-top: var(--space-5); border-top: var(--stroke-hair) solid var(--line); }
-.picks__row { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4) var(--gutter); }
-.picks__row a { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; color: var(--ink); text-decoration: none; }
-.picks__name { font-family: var(--font-serif); font-size: clamp(22px, 2vw, 28px); line-height: 1.05; letter-spacing: -0.02em; }
-.picks__line { font-family: var(--font-mono); font-size: 12px; line-height: 1.35; color: var(--ink-muted); }
-.picks__row a:hover .picks__name { color: var(--pop); }
-.dp-nav__ask { display: none; }
-@media (max-width: 900px) {
-  .picks__row { gap: 12px; }
-  .dp-home .picks { margin-top: 12px; padding-top: 12px; gap: 10px; }
-  .picks__name { font-size: 18px; }
-  .picks__line { font-size: 11px; }
-  .dp-nav__ask { display: inline; }
-  .dp-home .dp-nav__end { gap: var(--space-4); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .picks__row a, .picks__name, .dp-nav__ask { transition: none; }
-}

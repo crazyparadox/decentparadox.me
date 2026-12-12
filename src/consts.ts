@@ -26,7 +26,6 @@ export const NAV_LINKS: Link[] = [
   { href: '/blog', label: 'blog' },
   { href: '/microblog', label: 'microblog' },
   { href: '/guestbook', label: 'guestbook' },
-  { href: '/ask', label: 'ask' },
 ]
 
 export const SOCIAL_LINKS: Link[] = [
