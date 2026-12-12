@@ -8,7 +8,7 @@ import IdCard from '@/components/id/IdCard.astro'
 import Lately from '@/components/sheet/Lately.astro'
 import ProjectPlate from '@/components/sheet/ProjectPlate.astro'
 import Tip from '@/components/sheet/Tip.astro'
-import AboutVerse from '@/components/verse/AboutVerse'
+import AboutReveal from '@/components/about/AboutReveal'
 import { SITE } from '@/consts'
 import Layout from '@/layouts/Layout.astro'
 import { getCollection } from 'astro:content'
@@ -60,7 +60,7 @@ const stamp = (d: Date) => `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.
         <IdCard skin="morph" />
       </div>
       <div class="about__body">
-        <AboutVerse client:visible />
+        <AboutReveal client:visible />
       </div>
     </div>
   </section>
