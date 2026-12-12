@@ -32,7 +32,7 @@ const SUGGESTIONS = [
   'What are his skills?',
 ]
 
-export default function AskChat() {
+export default function AskChat({ guest = false }: { guest?: boolean }) {
   const [input, setInput] = useState('')
   const { messages, sendMessage, status, error } = useChat({
     transport: new DefaultChatTransport({ api: '/api/ask' }),
@@ -95,7 +95,12 @@ export default function AskChat() {
 
       {error && (
         <div className="border-t px-4 py-2 text-sm text-red-500">
-          Something went wrong. Please try again.
+          <p>{error.message || 'Something went wrong. Please try again.'}</p>
+          {guest && (
+            <a href="/api/auth/github" className="mt-2 inline-block underline">
+              Sign in with GitHub to keep asking
+            </a>
+          )}
         </div>
       )}
 

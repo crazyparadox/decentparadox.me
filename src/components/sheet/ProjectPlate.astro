@@ -1,6 +1,13 @@
 ---
 // Project card: a mockup image (built by scripts/mockups.py) that resolves in from large pixels,
 // then number + serif title and one mono line with status.
+import { Picture } from 'astro:assets'
+import bi0s from '../../../public/static/images/mockups/bi0s.jpg'
+import cue from '../../../public/static/images/mockups/cue.jpg'
+import neumann from '../../../public/static/images/mockups/neumann.jpg'
+import panopticon from '../../../public/static/images/mockups/panopticon.jpg'
+import tethra from '../../../public/static/images/mockups/tethra.jpg'
+
 interface Props {
   fig: string
   name: string
@@ -13,18 +20,24 @@ interface Props {
 }
 const { fig, name, line, status, tone, href, mockup, alt } = Astro.props
 
-// The mockups are rebuilt in place under the same file name, so stamp the URL with the file's
-// modified time; otherwise a browser keeps showing the copy it cached before the rebuild.
-import { statSync } from 'node:fs'
-let stamp = ''
-try {
-  stamp = `?v=${Math.round(statSync(`public/static/images/mockups/${mockup}.jpg`).mtimeMs / 1000).toString(36)}`
-} catch {}
+const covers = { bi0s, cue, neumann, panopticon, tethra } as const
+const src = covers[mockup as keyof typeof covers]
+if (!src) throw new Error(`Unknown project mockup: ${mockup}`)
 ---
 
 <a class="dp-project" href={href}>
   <div class="dp-project__cover dp-thumb">
-    <img src={`/static/images/mockups/${mockup}.jpg${stamp}`} alt={alt} width="1600" height="1000" loading="lazy" decoding="async" data-reveal />
+    <Picture
+      src={src}
+      formats={['avif', 'webp']}
+      widths={[400, 640, 960, 1280]}
+      sizes="(max-width: 900px) 92vw, 33vw"
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+      quality={62}
+      data-reveal
+    />
   </div>
   <div class="dp-project__info">
     <h3 class="dp-title"><span class="dp-project__n">{fig}</span>{name}</h3>

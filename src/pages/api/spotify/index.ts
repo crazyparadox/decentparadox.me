@@ -1,27 +1,69 @@
-// What Sasank is playing on Spotify right now, or failing that the last thing played. The home page's
-// "last played" card reads this. Needs SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET and SPOTIFY_REFRESH_TOKEN
+// What Sasank is playing on Spotify right now, or failing that the last thing played.
+// Needs SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET and SPOTIFY_REFRESH_TOKEN
 // (the token comes from the one-time sign-in at /api/spotify/login on a local dev server).
-// Answers { track: { name, artist, art, url, playing } } or a 5xx the card treats as "no card".
+// Always answers 200 { track } so a missing env var or an upstream failure does not
+// throw a console error. track is null when nothing is known; a previous success is
+// reused from memory and, on Netlify, from Blobs.
+import { getStore } from '@netlify/blobs'
 import { basic, creds, TOKEN_URL } from '@/lib/spotify'
 
 export const prerender = false
 
-let cached: { token: string; until: number } | null = null
+type Track = {
+  name: string
+  artist: string
+  art: string
+  url: string
+  playing: boolean
+}
+
+let memory: Track | null = null
+let cachedToken: { token: string; until: number } | null = null
+
+const json = (body: unknown, cache = 'public, max-age=60') =>
+  new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': cache },
+  })
+
+async function readCached(): Promise<Track | null> {
+  if (memory) return memory
+  try {
+    const saved = (await getStore('spotify').get('last-track', { type: 'json' })) as Track | null
+    if (saved?.name) memory = saved
+  } catch {
+    // Blobs are only configured on Netlify. Memory still covers a warm instance.
+  }
+  return memory
+}
+
+async function writeCached(track: Track) {
+  memory = track
+  try {
+    await getStore('spotify').setJSON('last-track', track)
+  } catch {
+    // Same as above: the in-memory copy is enough when Blobs are unavailable.
+  }
+}
 
 async function accessToken(id: string, secret: string, refresh: string) {
-  if (cached && cached.until > Date.now()) return cached.token
+  if (cachedToken && cachedToken.until > Date.now()) return cachedToken.token
   const res = await fetch(TOKEN_URL, {
     method: 'POST',
     headers: { Authorization: basic(id, secret), 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh }),
   })
-  if (!res.ok) throw new Error(`Spotify token refresh answered ${res.status}`)
-  const data = await res.json()
-  cached = { token: data.access_token, until: Date.now() + (data.expires_in - 60) * 1000 }
-  return cached.token
+  const data = await res.json().catch(() => null)
+  if (!res.ok || !data?.access_token) {
+    throw new Error(`Spotify token refresh answered ${res.status}`)
+  }
+  const expiresIn = Number(data.expires_in)
+  const ttl = Number.isFinite(expiresIn) ? Math.max(30, expiresIn - 60) : 300
+  cachedToken = { token: data.access_token, until: Date.now() + ttl * 1000 }
+  return cachedToken.token
 }
 
-const shape = (item: any, playing: boolean) => ({
+const shape = (item: any, playing: boolean): Track => ({
   name: item.name,
   artist: (item.artists || []).map((a: any) => a.name).join(', '),
   art: item.album?.images?.[1]?.url || item.album?.images?.[0]?.url || '',
@@ -29,30 +71,38 @@ const shape = (item: any, playing: boolean) => ({
   playing,
 })
 
-export async function GET() {
-  const json = (body: unknown, status: number, cache = 'no-store') =>
-    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': cache } })
+async function fallback(reason: string) {
+  console.error('Spotify unavailable:', reason)
+  const track = await readCached()
+  return json({ track })
+}
 
+export async function GET() {
   const { id, secret, refresh } = creds()
-  if (!id || !secret || !refresh) return json({ error: 'Spotify is not set up on the server (missing env vars)' }, 500)
+  if (!id || !secret || !refresh) return fallback('missing SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, or SPOTIFY_REFRESH_TOKEN')
 
   try {
     const headers = { Authorization: `Bearer ${await accessToken(id, secret, refresh)}` }
     const now = await fetch('https://api.spotify.com/v1/me/player/currently-playing', { headers })
     if (now.status === 200) {
-      const data = await now.json()
-      // item is null for podcasts and ads; fall through to the last real track
-      if (data?.item?.name && data.currently_playing_type === 'track') return json({ track: shape(data.item, !!data.is_playing) }, 200, 'public, max-age=30')
+      const data = await now.json().catch(() => null)
+      if (data?.item?.name && data.currently_playing_type === 'track') {
+        const track = shape(data.item, !!data.is_playing)
+        await writeCached(track)
+        return json({ track }, 'public, max-age=30')
+      }
     } else if (now.status !== 204) {
-      return json({ error: `Spotify answered ${now.status}` }, 502)
+      return fallback(`currently-playing answered ${now.status}`)
     }
+
     const recent = await fetch('https://api.spotify.com/v1/me/player/recently-played?limit=1', { headers })
-    if (!recent.ok) return json({ error: `Spotify answered ${recent.status}` }, 502)
-    const item = (await recent.json())?.items?.[0]?.track
-    if (!item) return json({ error: 'No recent track' }, 502)
-    return json({ track: shape(item, false) }, 200, 'public, max-age=30')
+    if (!recent.ok) return fallback(`recently-played answered ${recent.status}`)
+    const item = (await recent.json().catch(() => null))?.items?.[0]?.track
+    if (!item?.name) return fallback('no recent track')
+    const track = shape(item, false)
+    await writeCached(track)
+    return json({ track }, 'public, max-age=30')
   } catch (error) {
-    console.error('Spotify fetch failed:', error)
-    return json({ error: 'Could not reach Spotify' }, 502)
+    return fallback(error instanceof Error ? error.message : 'request failed')
   }
 }

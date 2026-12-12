@@ -8,7 +8,12 @@ export const creds = () => ({
   refresh: import.meta.env.SPOTIFY_REFRESH_TOKEN as string | undefined,
 })
 
-export const basic = (id: string, secret: string) => `Basic ${Buffer.from(`${id}:${secret}`).toString('base64')}`
+export const basic = (id: string, secret: string) => {
+  const bytes = new TextEncoder().encode(`${id}:${secret}`)
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return `Basic ${btoa(binary)}`
+}
 
 // the one-time sign-in only ever runs on a local dev server, so the redirect is always this origin
 export const redirectUri = (url: URL) => `${url.origin}/api/spotify/callback`
