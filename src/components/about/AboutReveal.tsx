@@ -1,9 +1,9 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 
-/* Same pen as the sheet scribbles: a seeded wobble, drawn with a dash offset. */
+/* Writes the bio in three passes: notebook, pixel, blueprint. The pen is the sheet's. */
 
 const NS = 'http://www.w3.org/2000/svg'
-const EASE = 'cubic-bezier(0.3, 0.6, 0.2, 1)'
+const EASE = 'cubic-bezier(0.2, 0.7, 0.2, 1)'
 
 const rng = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) | 0
@@ -21,25 +21,50 @@ const through = (p: number[][]) => {
   return d
 }
 
-const shapes = {
-  circle(w: number, h: number, pad: number, r: () => number) {
+type Kind = 'line' | 'circle' | 'strike' | 'arrow' | 'doodle'
+
+const shapes: Record<Kind, (w: number, h: number, pad: number, r: () => number) => string> = {
+  circle(w, h, pad, r) {
     const cx = pad + w / 2, cy = pad + h / 2 + h * 0.04
     const pts: number[][] = []
-    const n = 30, start = Math.PI * (0.95 + r() * 0.2)
+    const n = 28, start = Math.PI * (0.95 + r() * 0.2)
     for (let i = 0; i <= n; i++) {
       const t = i / n
-      const a = start + t * Math.PI * 2 * 1.42
-      const grow = 1 + t * 0.07
-      const rx = (w / 2 + pad * 0.72) * grow * (1 + (r() - 0.5) * 0.05)
-      const ry = (h / 2 + pad * 0.1) * grow * (1 + (r() - 0.5) * 0.1)
-      pts.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry])
+      const a = start + t * Math.PI * 2 * 1.35
+      const grow = 1 + t * 0.06
+      pts.push([
+        cx + Math.cos(a) * (w / 2 + pad * 0.55) * grow * (1 + (r() - 0.5) * 0.05),
+        cy + Math.sin(a) * (h / 2 + pad * 0.15) * grow * (1 + (r() - 0.5) * 0.08),
+      ])
     }
     return through(pts)
   },
-  underline(w: number, h: number, pad: number, r: () => number) {
-    const y = pad + h * 0.98, pts: number[][] = []
-    for (let i = 0; i <= 5; i++) pts.push([pad - 4 + ((w + 8) * i) / 5, y + (r() - 0.5) * 4])
-    for (let i = 5; i >= 1; i--) pts.push([pad - 4 + ((w + 8) * (i - 0.4)) / 5, y + 5 + (r() - 0.5) * 4])
+  line(w, h, pad, r) {
+    const y = pad + h * 0.96
+    const pts: number[][] = []
+    for (let i = 0; i <= 5; i++) pts.push([pad - 2 + ((w + 4) * i) / 5, y + (r() - 0.5) * 3])
+    for (let i = 5; i >= 1; i--) pts.push([pad - 2 + ((w + 4) * (i - 0.35)) / 5, y + 4 + (r() - 0.5) * 3])
+    return through(pts)
+  },
+  strike(w, h, pad, r) {
+    const y = pad + h * 0.55
+    const pts: number[][] = []
+    for (let i = 0; i <= 4; i++) pts.push([pad - 3 + ((w + 6) * i) / 4, y + (r() - 0.5) * 4])
+    return through(pts)
+  },
+  arrow(w, h, _pad, r) {
+    const y = h * 0.9
+    const x1 = Math.max(8, w - 1)
+    const shaft = through([[1, y + (r() - 0.5) * 1.4], [w * 0.45, y + 1.2], [x1, y]])
+    const head = `M${(x1 - 7).toFixed(1)} ${(y - 4).toFixed(1)} L${x1.toFixed(1)} ${y.toFixed(1)} L${(x1 - 6).toFixed(1)} ${(y + 3.5).toFixed(1)}`
+    return shaft + head
+  },
+  doodle(_w, _h, _pad, r) {
+    const pts: number[][] = []
+    for (let i = 0; i <= 16; i++) {
+      const a = -0.6 + (i / 16) * Math.PI * 1.7
+      pts.push([14 + Math.cos(a) * (9 + r() * 2), 14 + Math.sin(a) * (8 + r() * 2)])
+    }
     return through(pts)
   },
 }
@@ -50,58 +75,48 @@ const NOTES = {
   habit: 'starting a new project before finishing one.',
 }
 
-function words(text: string, start: number) {
-  const nodes: ReactNode[] = []
-  let i = start
+function tokens(text: string, keyAt: { n: number }) {
+  const out: ReactNode[] = []
   for (const part of text.split(/(\s+)/)) {
     if (!part) continue
-    if (!part.trim()) {
-      nodes.push(part)
-      continue
-    }
-    nodes.push(
-      <span key={i} className="ar-w" style={{ '--i': i } as CSSProperties}>
-        {part}
-      </span>,
-    )
-    i++
+    if (!part.trim()) out.push(part)
+    else out.push(<span key={keyAt.n++} className="ar-w">{part}</span>)
   }
-  return { nodes, next: i }
+  return out
+}
+
+function mark(text: string, kind: Kind, title?: string) {
+  return (
+    <span className="ar-mark" data-mark={kind} title={title}>
+      <span className="ar-w">{text}</span>
+    </span>
+  )
 }
 
 function Copy() {
-  let n = 0
-  const take = (text: string) => {
-    const bit = words(text, n)
-    n = bit.next
-    return bit.nodes
-  }
-  const marked = (text: string, kind: 'underline' | 'circle', title: string, hand = false) => {
-    const bit = words(text, n)
-    const last = bit.next - 1
-    n = bit.next
-    return (
-      <span className={hand ? 'ar-mark ar-hand' : 'ar-mark'} data-mark={kind} data-i={last} title={title}>
-        {bit.nodes}
-      </span>
-    )
-  }
-
+  const keyAt = { n: 0 }
+  const words = (text: string) => tokens(text, keyAt)
   return (
     <>
-      <p className="dp-body">
-        {take('grew up watching ')}
-        {marked('rockets', 'underline', NOTES.rockets)}
-        {take(', so ofc i got curious about engineering.')}
+      <p data-world="note">
+        <span className="ar-margin" aria-hidden="true" />
+        {words('grew up watching ')}
+        {mark('rockets', 'line', NOTES.rockets)}
+        {words(', so ')}
+        <span className="ar-w ar-fix">ofc</span>
+        {words(' i got curious about engineering.')}
       </p>
-      <p className="dp-body">
-        {take("couldn't build rockets tho, so i started with computers. did cs + ai, and spent most weekends on ctfs, graphic designing, or ")}
-        {marked('sleeping', 'circle', NOTES.sleeping)}
-        {take('.')}
+      <p data-world="term">
+        <span className="ar-caret" aria-hidden="true" />
+        {words("couldn't build rockets tho, so i started with computers. did cs + ai, and spent most weekends on ctfs, graphic designing, or ")}
+        {mark('sleeping', 'circle', NOTES.sleeping)}
+        {words('.')}
       </p>
-      <p className="dp-body">
-        {take("now i do the same thing but with a salary. rn i'm trying to decorate my room and break a ")}
-        {marked('bad habit.', 'circle', NOTES.habit, true)}
+      <p data-world="print">
+        {words("now i do the same thing but with a salary. rn i'm trying to decorate my ")}
+        {mark('room', 'arrow')}
+        {words(' and break a ')}
+        <span className="ar-climax" data-mark="circle" title={NOTES.habit}>bad habit.</span>
       </p>
     </>
   )
@@ -114,101 +129,169 @@ export default function AboutReveal() {
     const el = root.current
     if (!el) return
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const caret = el.querySelector<HTMLElement>('.ar-caret')
     let cancel = false
+    let running = false
+    let raf = 0
+    let elapsed = 0
+    let last = 0
+    let cursor = 0
     let settled = false
-    let played = false
-    let width = 0
-    let io: IntersectionObserver | undefined
-    let timer = 0
+    const jobs: { t: number; run: () => void }[] = []
 
-    const draw = (animate: boolean) => {
-      el.querySelectorAll<HTMLElement>('[data-mark]').forEach((mark) => {
-        const kind = mark.dataset.mark === 'circle' ? 'circle' : 'underline'
-        mark.querySelector(':scope > svg.dp-scribble')?.remove()
-        const w = mark.offsetWidth
-        const h = mark.offsetHeight
-        if (!w || !h) return
-        const pad = Math.max(8, Math.round(h * 0.22))
-        const seed = [...(mark.textContent || kind)].reduce((a, c) => a + c.charCodeAt(0), kind.length * 97)
-        const svg = document.createElementNS(NS, 'svg')
-        svg.setAttribute('class', 'dp-scribble')
-        svg.setAttribute('aria-hidden', 'true')
-        svg.setAttribute('width', `${w + pad * 2}`)
-        svg.setAttribute('height', `${h + pad * 2}`)
+    const ink = (node: Element, kind: Kind, animate: boolean) => {
+      const host = node as HTMLElement
+      host.querySelector(':scope > svg.dp-scribble')?.remove()
+      const w = host.offsetWidth || 28
+      const h = host.offsetHeight || 18
+      const pad = kind === 'doodle' ? 2 : Math.max(6, Math.round(h * 0.18))
+      const seed = [...(host.textContent || kind)].reduce((a, c) => a + c.charCodeAt(0), kind.length * 97)
+      const svg = document.createElementNS(NS, 'svg')
+      svg.setAttribute('class', 'dp-scribble')
+      svg.setAttribute('aria-hidden', 'true')
+      const bw = kind === 'doodle' ? 28 : w + pad * 2
+      const bh = kind === 'doodle' ? 28 : h + pad * 2
+      svg.setAttribute('width', `${bw}`)
+      svg.setAttribute('height', `${bh}`)
+      if (kind !== 'doodle') {
         svg.style.left = `${-pad}px`
-        svg.style.top = `${-pad}px`
-        const path = document.createElementNS(NS, 'path')
-        path.setAttribute('d', shapes[kind](w, h, pad, rng(seed)))
-        svg.append(path)
-        mark.append(svg)
-        if (!animate) return
-        const len = Math.ceil(path.getTotalLength()) + 2
-        path.style.strokeDasharray = `${len}`
-        path.style.strokeDashoffset = `${len}`
-        const index = Number(mark.dataset.i || 0)
-        const ms = Math.min(640, 260 + path.getTotalLength() * 0.85)
-        path.dataset.ms = String(Math.round(ms))
-        path.dataset.delay = String(index * 32 + 240)
-      })
-    }
-
-    const play = () => {
-      if (played || cancel) return
-      played = true
-      el.dataset.ready = 'play'
-      el.querySelectorAll<SVGPathElement>('.dp-scribble path').forEach((path) => {
-        path.style.transition = `stroke-dashoffset ${path.dataset.ms}ms ${EASE} ${path.dataset.delay}ms`
+        svg.style.top = `${kind === 'arrow' ? 0 : -pad}px`
+      }
+      const path = document.createElementNS(NS, 'path')
+      path.setAttribute('d', shapes[kind](kind === 'doodle' ? 28 : w, kind === 'doodle' ? 28 : h, pad, rng(seed)))
+      svg.append(path)
+      host.append(svg)
+      if (!animate) return
+      const len = Math.ceil(path.getTotalLength()) + 2
+      path.style.strokeDasharray = `${len}`
+      path.style.strokeDashoffset = `${len}`
+      const ms = Math.min(520, 180 + len * 0.7)
+      requestAnimationFrame(() => {
+        path.style.transition = `stroke-dashoffset ${ms}ms ${EASE}`
         path.style.strokeDashoffset = '0'
       })
     }
 
-    const settle = () => {
-      if (cancel) return
-      draw(!reduce)
-      settled = true
-      width = el.clientWidth
-      if (reduce) {
-        el.dataset.ready = 'static'
-        played = true
-        return
+    const show = (word: HTMLElement) => {
+      word.classList.add('is-on')
+      const pen = word.closest<HTMLElement>('[data-mark]')
+      if (pen && pen.dataset.mark) ink(pen, pen.dataset.mark as Kind, true)
+      if (word.classList.contains('ar-fix')) {
+        ink(word, 'strike', true)
+        window.setTimeout(() => { if (!cancel) word.classList.add('is-clean') }, 720)
       }
-      io = new IntersectionObserver(
-        ([entry]) => {
-          if (!entry?.isIntersecting) return
-          io?.disconnect()
-          play()
-        },
-        { threshold: 0.3 },
-      )
+      if (caret && word.closest('[data-world="term"]')) word.after(caret)
+    }
+
+    const quake = (pass: string) => {
+      el.dataset.pass = pass
+      el.classList.remove('is-quake', 'is-tear')
+      void el.offsetWidth
+      el.classList.add('is-quake')
+      if (pass === 'term') el.classList.add('is-tear')
+    }
+
+    const arm = () => {
+      if (cancel || settled) return
+      const note = [...el.querySelectorAll<HTMLElement>('[data-world="note"] .ar-w')]
+      const term = [...el.querySelectorAll<HTMLElement>('[data-world="term"] .ar-w')]
+      const print = [...el.querySelectorAll<HTMLElement>('[data-world="print"] .ar-w')]
+      const climax = el.querySelector<HTMLElement>('.ar-climax')
+      const margin = el.querySelector<HTMLElement>('.ar-margin')
+      let t = 60
+      const at = (ms: number, run: () => void) => jobs.push({ t: ms, run })
+      at(0, () => { el.dataset.pass = 'note'; if (margin) ink(margin, 'doodle', true) })
+      for (const word of note) {
+        const when = t
+        at(when, () => show(word))
+        const breathe = word.classList.contains('ar-fix') ? 760 : /[.]$/.test(word.textContent || '') ? 200 : /[,]$/.test(word.textContent || '') ? 90 : 0
+        t += (word.classList.contains('ar-fix') ? 70 : 108) + breathe
+      }
+      at(t, () => quake('term'))
+      t += 320
+      for (const word of term) {
+        at(t, () => show(word))
+        t += /[.]$/.test(word.textContent || '') ? 150 : 54
+      }
+      at(t, () => quake('print'))
+      t += 300
+      for (const word of print) {
+        at(t, () => show(word))
+        t += /[.]$/.test(word.textContent || '') ? 160 : 76
+      }
+      t += 240
+      at(t, () => {
+        climax?.classList.add('is-on')
+        if (climax) ink(climax, 'circle', true)
+      })
+      t += 620
+      at(t, () => {
+        el.dataset.pass = 'rest'
+        el.classList.remove('is-quake', 'is-tear')
+        settled = true
+        running = false
+      })
+    }
+
+    const step = (now: number) => {
+      if (!running || cancel) return
+      elapsed += now - last
+      last = now
+      while (cursor < jobs.length && jobs[cursor].t <= elapsed) jobs[cursor++].run()
+      if (cursor < jobs.length && running) raf = requestAnimationFrame(step)
+    }
+    const play = () => {
+      if (settled || cancel) return
+      if (!jobs.length) arm()
+      running = true
+      last = performance.now()
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(step)
+    }
+    const pause = () => {
+      running = false
+      cancelAnimationFrame(raf)
+    }
+
+    const paintStill = () => {
+      el.dataset.pass = 'static'
+      el.querySelectorAll('.ar-w').forEach((word) => word.classList.add('is-on'))
+      el.querySelector('.ar-climax')?.classList.add('is-on')
+      el.querySelectorAll<HTMLElement>('[data-mark]').forEach((node) => ink(node, node.dataset.mark as Kind, false))
+      const margin = el.querySelector<HTMLElement>('.ar-margin')
+      if (margin) ink(margin, 'doodle', false)
+      settled = true
+    }
+
+    let io: IntersectionObserver | undefined
+    const ready = () => {
+      if (cancel) return
+      if (reduce) { paintStill(); return }
+      io = new IntersectionObserver(([entry]) => {
+        if (!entry) return
+        if (entry.isIntersecting) play()
+        else pause()
+      }, { threshold: 0.2 })
       io.observe(el)
     }
 
-    document.fonts.ready.then(() => requestAnimationFrame(settle))
+    document.fonts.ready.then(() => requestAnimationFrame(ready))
 
-    const ro = new ResizeObserver(() => {
-      if (!settled) return
-      const next = el.clientWidth
-      if (Math.abs(next - width) < 8) return
-      width = next
-      clearTimeout(timer)
-      timer = window.setTimeout(() => {
-        if (cancel) return
-        // A real measure change only. Redrawing mid-pass would finish the strokes early.
-        draw(!played && !reduce)
-        if (!played || reduce) return
-        el.querySelectorAll<SVGPathElement>('.dp-scribble path').forEach((path) => {
-          path.style.transition = 'none'
-          path.style.strokeDashoffset = '0'
-        })
-      }, 160)
-    })
-    ro.observe(el)
+    const onHover = (event: PointerEvent) => {
+      if (el.dataset.pass !== 'rest') return
+      const word = (event.target as HTMLElement).closest?.('.ar-w, .ar-climax') as HTMLElement | null
+      if (!word || word.classList.contains('is-glitch')) return
+      word.classList.add('is-glitch')
+      window.setTimeout(() => word.classList.remove('is-glitch'), 240)
+    }
+    el.addEventListener('pointerover', onHover)
 
     return () => {
       cancel = true
-      clearTimeout(timer)
+      running = false
+      cancelAnimationFrame(raf)
       io?.disconnect()
-      ro.disconnect()
+      el.removeEventListener('pointerover', onHover)
     }
   }, [])
 
@@ -219,7 +302,7 @@ export default function AboutReveal() {
         rockets, {NOTES.rockets} sleeping, {NOTES.sleeping} a bad habit, {NOTES.habit}
       </p>
       <noscript>
-        <style>{'.ar .ar-w{opacity:1!important;filter:none!important}'}</style>
+        <style>{'.ar .ar-w,.ar .ar-climax{opacity:1!important}'}</style>
       </noscript>
     </div>
   )
