@@ -1164,3 +1164,66 @@
   .dp-home .about__body { order: 2; }
   .dp-home .about__left > .idc { grid-column: 1 / -1; order: 3; justify-self: center; }
 }
+
+/* about, written one word at a time. Tokens the effect reads, pointed at the sheet. */
+.vr-root {
+  --card: var(--ground);
+  --label: var(--ink-muted);
+  --yellow: #c9cae8;
+  --ink-on-yellow: var(--ink);
+  position: relative;
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 8px 18px;
+  align-items: start;
+  cursor: pointer;
+  width: 100%;
+  min-width: 0;
+  align-self: stretch;
+}
+.vr-copy {
+  --fs-body: 22px;
+  position: relative;
+  min-width: 0;
+  font-family: var(--font-sans);
+  font-size: 22px;
+  line-height: 32px;
+  color: var(--label);
+}
+.vr-copy p { margin: 0; }
+.vr-copy p + p { margin-top: 16px; }
+.vr-ink { color: var(--ink); }
+.vr-climax { white-space: nowrap; }
+.vr-portrait { position: relative; grid-column: 1; width: 120px; }
+.vr-copy { grid-column: 2; }
+.vr-portrait svg, .vr-portrait img { display: block; width: 100%; height: auto; }
+.vr-notes {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.dp-root[data-theme='dark'] .vr-root {
+  --card: #221f1f;
+  --ink: #ece7df;
+  --label: #a69f98;
+  --yellow: #b7c0ff;
+  --ink-on-yellow: #14182e;
+  --pop: #9bb0ff;
+  background: #16141c;
+  padding: 16px;
+  border-radius: var(--radius-md);
+}
+@media (max-width: 700px) {
+  .vr-root { grid-template-columns: 84px minmax(0, 1fr); gap: 8px 12px; }
+  .vr-portrait { width: 84px; }
+  .vr-copy { --fs-body: 18px; font-size: 18px; line-height: 26px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vr-root { cursor: auto; }
+}
